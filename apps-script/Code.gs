@@ -16,6 +16,8 @@
  *   REPLY_TO         optional – reply-to address on emails, e.g. registrations@txiorg.com
  *   ORG_NAME         optional – defaults to "Texas IORG"
  *   CURRENCY         optional – defaults to USD
+ *   CHECK_PAYABLE_TO optional – defaults to "Grand Assembly of Texas"
+ *   CHECK_MAIL_TO    optional – check mailing address; use \n between lines
  */
 
 var REG_SHEET = 'Registrations';
@@ -266,13 +268,36 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status) {
     : status === 'Awaiting check' ? 'Amount due by check: ' + fmt(total) + '. Your registration is complete once the check arrives.'
     : 'You are registered.';
 
+  // Check instructions (override with CHECK_PAYABLE_TO / CHECK_MAIL_TO script properties).
+  var payee = prop('CHECK_PAYABLE_TO', 'Grand Assembly of Texas');
+  var mailTo = prop('CHECK_MAIL_TO', 'Texas IORG Event Registration\nP.O. Box 104\nLeander, TX 78646').replace(/\\n/g, '\n');
+  var byCheck = status === 'Awaiting check';
+  var due = ev.deadline ? prettyDate(ev.deadline) : '';
+  var checkText = byCheck
+    ? 'How to pay by check:\n' +
+      '  Make the check for ' + fmt(total) + ' payable to "' + payee + '".\n' +
+      '  Write ' + ref + ' on the memo line.\n' +
+      '  Mail it to:\n' + mailTo.split('\n').map(function (l) { return '    ' + l; }).join('\n') + '\n' +
+      (due ? '  It needs to arrive by ' + due + '.\n' : '') + '\n'
+    : '';
+  var checkHtml = byCheck
+    ? '<div style="border:2px solid #b8860b;background:#fbf4e0;padding:12px 16px;margin:16px 0">' +
+      '<p style="margin:0 0 8px"><strong>How to pay by check</strong></p>' +
+      '<p style="margin:0 0 8px">Make the check for <strong>' + h(fmt(total)) + '</strong> payable to <strong>' + h(payee) + '</strong>.<br>' +
+      'Write <strong>' + h(ref) + '</strong> on the memo line.</p>' +
+      '<p style="margin:0 0 8px">Mail it to:<br>' + mailTo.split('\n').map(h).join('<br>') + '</p>' +
+      (due ? '<p style="margin:0">It needs to arrive by ' + h(due) + '.</p>' : '') + '</div>'
+    : '';
+  var addr = ev.address ? String(ev.address).replace(/\n/g, ', ') : '';
+
   var when = prettyDate(ev.date);
   var subject = (status === 'Paid' ? 'Receipt: ' : 'Registered: ') + ev.title + ' (' + ref + ')';
   var text = 'Hi ' + String(name).split(' ')[0] + ',\n\n' +
     'Thanks for registering for ' + ev.title + (when ? ' on ' + when : '') + '.\n\n' +
     'Confirmation number: ' + ref + '\n' + statusLine + '\n\n' +
+    checkText +
     'Registered:\n' + lines.map(function (l) { return '  ' + l; }).join('\n') + '\n\n' +
-    (ev.location ? 'Where: ' + ev.location + (ev.address ? ', ' + ev.address : '') + '\n' : '') +
+    (ev.location ? 'Where: ' + ev.location + (addr ? ', ' + addr : '') + '\n' : '') +
     (ev.time ? 'Time: ' + ev.time + '\n' : '') +
     '\nReply to this email if anything needs to change.\n\n' + org;
 
@@ -280,8 +305,9 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status) {
     '<p>Hi ' + h(String(name).split(' ')[0]) + ',</p>' +
     '<p>Thanks for registering for <strong>' + h(ev.title) + '</strong>' + (when ? ' on ' + h(when) : '') + '.</p>' +
     '<p style="font-size:18px">Confirmation number: <strong>' + h(ref) + '</strong><br>' + h(statusLine) + '</p>' +
+    checkHtml +
     '<p><strong>Registered</strong><br>' + lines.map(h).join('<br>') + '</p>' +
-    (ev.location ? '<p><strong>Where:</strong> ' + h(ev.location) + (ev.address ? ', ' + h(ev.address) : '') + '<br>' : '<p>') +
+    (ev.location ? '<p><strong>Where:</strong> ' + h(ev.location) + (addr ? ', ' + h(addr) : '') + '<br>' : '<p>') +
     (ev.time ? '<strong>Time:</strong> ' + h(ev.time) : '') + '</p>' +
     '<p>Reply to this email if anything needs to change.</p><p>' + h(org) + '</p></div>';
 

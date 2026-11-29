@@ -258,7 +258,7 @@
       (paid
         ? '<fieldset class="step">' + stepHead(3, "How will you pay?") +
             '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, or PayPal</span></label>' +
-            (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"> <span><strong>By check</strong>, mailed so it arrives by ' + esc(fmtShort(ev.deadline || ev.date)) + "</span></label>" : "") +
+            (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, mailed so it arrives by ' + esc(fmtShort(ev.deadline || ev.date)) + "</span></label>" : "") +
           "</fieldset>"
         : "") +
 
