@@ -46,7 +46,8 @@
         "from": "birthdate",
         "tickets": [
           "girl"
-        ]
+        ],
+        "column": "Age on event day"
       },
       {
         "id": "ritual",
@@ -54,7 +55,8 @@
         "type": "checkbox",
         "tickets": [
           "girl"
-        ]
+        ],
+        "column": "Competing"
       },
       {
         "id": "competition",
@@ -69,7 +71,8 @@
           "Masonic Ribbon Ceremony",
           "Rose Ceremony",
           "Gavel Ceremony"
-        ]
+        ],
+        "column": "Competition"
       },
       {
         "id": "division",
@@ -93,13 +96,15 @@
             "min": 16,
             "max": 20
           }
-        ]
+        ],
+        "column": "Division"
       },
       {
         "id": "diet",
         "label": "Food allergies or dietary needs",
         "type": "text",
-        "full": true
+        "full": true,
+        "column": "Food allergies / dietary needs"
       }
     ],
     "waiver": "I give permission for the girls I am registering to take part in this event, and I confirm the information above is correct."

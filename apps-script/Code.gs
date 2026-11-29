@@ -25,8 +25,10 @@ var ATT_SHEET = 'Attendees';
 var REG_HEADERS = ['Submitted', 'Confirmation #', 'Event ID', 'Event', 'Event date', 'Registrant',
   'Email', 'Phone', 'Assembly', 'People', 'Amount due', 'Payment method', 'Status',
   'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes'];
+// Base columns. Each event's per-person questions (attendeeFields in events.json) get their own
+// columns, added to the right the first time they're used. Columns are matched by header name.
 var ATT_HEADERS = ['Confirmation #', 'Event', 'First name', 'Last name', 'Registering as', 'Price',
-  'Guardian name', 'Guardian phone', 'Details', 'Registrant email', 'Assembly'];
+  'Guardian name', 'Guardian phone', 'Registrant email', 'Assembly'];
 
 // Column numbers in the Registrations sheet (1-based)
 var COL = {};
@@ -92,13 +94,10 @@ function register(b) {
     }
     var price = Number(t.price || 0);
     total += price;
-    var details = [];
-    var extra = a.extra || {};
-    Object.keys(extra).forEach(function (k) { if (clean(extra[k])) details.push(k + ': ' + clean(extra[k])); });
     return {
       firstName: clean(a.firstName), lastName: clean(a.lastName), label: t.label, price: price,
       guardianName: t.minor ? clean(a.guardianName) : '', guardianPhone: t.minor ? clean(a.guardianPhone) : '',
-      details: details.join('; ')
+      answers: answersFor(ev, t, a.extra || {}, clean(a.firstName))
     };
   });
   total = Math.round(total * 100) / 100;
@@ -131,11 +130,16 @@ function register(b) {
     row['Notes'] = clean(b.notes).slice(0, 2000);
     reg.appendRow(REG_HEADERS.map(function (h) { return row[h] == null ? '' : safeCell(row[h]); }));
 
-    var rows = people.map(function (p) {
-      return [ref, ev.title, p.firstName, p.lastName, p.label, p.price, p.guardianName, p.guardianPhone,
-        p.details, clean(r.email), clean(r.assembly)].map(safeCell);
+    var records = people.map(function (p) {
+      var rec = {
+        'Confirmation #': ref, 'Event': ev.title, 'First name': p.firstName, 'Last name': p.lastName,
+        'Registering as': p.label, 'Price': p.price, 'Guardian name': p.guardianName,
+        'Guardian phone': p.guardianPhone, 'Registrant email': clean(r.email), 'Assembly': clean(r.assembly)
+      };
+      Object.keys(p.answers).forEach(function (k) { rec[k] = p.answers[k]; });
+      return rec;
     });
-    att.getRange(att.getLastRow() + 1, 1, rows.length, ATT_HEADERS.length).setValues(rows);
+    appendRecords(att, records);
     SpreadsheetApp.flush();
 
     if (status !== 'Awaiting payment') {
@@ -363,9 +367,89 @@ function findReg(ref) {
 function peopleFor(ref) {
   var s = sheet(ATT_SHEET, ATT_HEADERS);
   if (s.getLastRow() < 2) return [];
-  return s.getRange(2, 1, s.getLastRow() - 1, ATT_HEADERS.length).getValues()
-    .filter(function (r) { return r[0] === ref; })
-    .map(function (r) { return { firstName: r[2], lastName: r[3], label: r[4], price: r[5] }; });
+  var data = s.getRange(1, 1, s.getLastRow(), s.getLastColumn()).getValues();
+  var hd = data.shift();
+  var c = function (name) { return hd.indexOf(name); };
+  return data.filter(function (r) { return r[c('Confirmation #')] === ref; })
+    .map(function (r) {
+      return { firstName: r[c('First name')], lastName: r[c('Last name')], label: r[c('Registering as')], price: r[c('Price')] };
+    });
+}
+
+// Write rows by header name, adding any missing headers as new columns on the right.
+function appendRecords(s, records) {
+  var lastCol = Math.max(s.getLastColumn(), 1);
+  var hd = s.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+  records.forEach(function (rec) {
+    Object.keys(rec).forEach(function (k) {
+      if (hd.indexOf(k) < 0) {
+        hd.push(k);
+        s.getRange(1, hd.length).setValue(k).setFontWeight('bold');
+      }
+    });
+  });
+  var rows = records.map(function (rec) {
+    return hd.map(function (h) { return rec[h] == null ? '' : safeCell(rec[h]); });
+  });
+  var start = s.getLastRow() + 1;
+  s.getRange(start, 1, rows.length, hd.length).setValues(rows);
+  // Show real dates as dates
+  hd.forEach(function (h, i) {
+    if (rows.some(function (r) { return r[i] instanceof Date; })) {
+      s.getRange(start, i + 1, rows.length, 1).setNumberFormat('mm/dd/yyyy');
+    }
+  });
+}
+
+// Check and tidy one person's answers to the event's per-person questions.
+// Ages and divisions are worked out here from the date of birth, not taken from the browser.
+function answersFor(ev, ticket, extra, who) {
+  var out = {}, raw = {};
+  var fields = ev.attendeeFields || [];
+  fields.forEach(function (f) { raw[f.id] = clean(extra[f.label]); });
+  fields.forEach(function (f) {
+    var col = f.column || f.label;
+    var applies = !f.tickets || f.tickets.indexOf(ticket.id) >= 0;
+    if (applies && f.showWhen) applies = raw[f.showWhen] === 'Yes';
+    if (!applies) { out[col] = ''; return; }
+    var v = raw[f.id];
+    if (f.type === 'derived') {
+      var src = raw[f.from];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(src || '')) { out[col] = ''; return; }
+      var n = f.calc === 'age' ? ageOn(src, ev.date) : Number(src);
+      if (f.ranges) {
+        var hit = f.ranges.filter(function (x) { return n >= x.min && n <= x.max; })[0];
+        out[col] = hit ? hit.label : '';
+      } else {
+        out[col] = n;
+      }
+      return;
+    }
+    if (f.type === 'checkbox') { out[col] = v === 'Yes' ? 'Yes' : 'No'; return; }
+    if (f.required && !v) throw new Error('Please answer "' + f.label + '" for ' + who + '.');
+    if (f.type === 'select' && v && (f.options || []).indexOf(v) < 0) throw new Error('Please choose a valid "' + f.label + '" for ' + who + '.');
+    if (f.type === 'date' && v) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Please check the ' + f.label.toLowerCase() + ' for ' + who + '.');
+      if (f.ageMin != null) {
+        var age = ageOn(v, ev.date);
+        if (age < f.ageMin || age > f.ageMax) {
+          throw new Error(who + ' will be ' + age + ' on the event date. Rainbow Girls are ' + f.ageMin + ' to ' + f.ageMax + '.');
+        }
+      }
+      var d = v.split('-').map(Number);
+      out[col] = new Date(d[0], d[1] - 1, d[2]);
+      return;
+    }
+    out[col] = v;
+  });
+  return out;
+}
+
+function ageOn(birthIso, onIso) {
+  var b = String(birthIso).split('-').map(Number), d = String(onIso).split('-').map(Number);
+  var age = d[0] - b[0];
+  if (d[1] < b[1] || (d[1] === b[1] && d[2] < b[2])) age -= 1;
+  return age;
 }
 
 function newRef(s) {
