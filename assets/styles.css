@@ -192,6 +192,7 @@ textarea { min-height: 6rem; resize: vertical; }
 input:user-invalid, select:user-invalid { border-color: var(--error); }
 
 .choice { display: flex; gap: .7rem; align-items: flex-start; font-weight: 400; margin: .9rem 0 0; }
+.fee-opt { margin-left: 2.1rem; font-size: .95rem; }
 .choice input { width: 1.4rem; height: 1.4rem; margin-top: .15rem; flex: none; accent-color: var(--crimson); }
 
 /* each person gets the next color of the bow */
