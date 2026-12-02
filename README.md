@@ -5,7 +5,7 @@ A small static site for txiorg.com that lists events, collects registrations, an
 - **Front end:** plain HTML, CSS and JavaScript. No build step. Host it anywhere.
 - **Data:** a Google Sheet. Each registration is one row on `Registrations`, and each person is one row on `Attendees`.
 - **Backend:** a Google Apps Script attached to that sheet. It saves registrations, sends confirmation emails, and talks to PayPal.
-- **Payments:** PayPal Checkout. People can pay with a PayPal account or with a debit/credit card as a guest. The money goes to the same PayPal business account the Donate button already uses.
+- **Payments:** PayPal Checkout. People can pay with a PayPal account, Venmo, or a debit/credit card as a guest. The money goes to the same PayPal business account the Donate button already uses.
 
 ```
 index.html          event list

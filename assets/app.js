@@ -257,7 +257,7 @@
 
       (paid
         ? '<fieldset class="step">' + stepHead(3, "How will you pay?") +
-            '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, or PayPal</span></label>' +
+            '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, PayPal or Venmo</span></label>' +
             (C.fee ? '<label class="choice fee-opt" id="fee-opt"><input type="checkbox" name="coverFee"> <span>Add <strong id="fee-amt"></strong> to cover the card processing fee, so the ' + esc(C.fee.recipient || "organization") + " receives the full amount. (Optional)</span></label>" : "") +
             (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, mailed so it arrives by ' + esc(fmtShort(ev.deadline || ev.date)) + "</span></label>" : "") +
           "</fieldset>"
@@ -614,7 +614,7 @@
       '<div class="panel"><h2>Pay ' + moneyExact(total) + "</h2>" +
         '<p>Your registration is saved under <strong>' + esc(res.ref) + "</strong>. It is complete once payment goes through.</p>" +
         '<div class="receipt">' + receiptHtml(dataLines(data), total) + "</div>" +
-        "<p>Pay with PayPal, or choose <strong>Debit or Credit Card</strong> if you don't have a PayPal account.</p>" +
+        "<p>Pay with PayPal or Venmo, or choose <strong>Debit or Credit Card</strong> if you don't have either account.</p>" +
         '<div id="pay-status"></div>' +
         '<div id="paypal-buttons"></div>' +
       "</div>";
@@ -642,7 +642,7 @@
     holder.innerHTML = '<p class="muted">Loading payment options…</p>';
     var s = document.createElement("script");
     s.src = "https://www.paypal.com/sdk/js?client-id=" + encodeURIComponent(C.paypalClientId) +
-      "&currency=" + encodeURIComponent(CURRENCY) + "&intent=capture&components=buttons";
+      "&currency=" + encodeURIComponent(CURRENCY) + "&intent=capture&components=buttons&enable-funding=venmo";
     s.onload = function () {
       holder.innerHTML = "";
       window.paypal.Buttons({
