@@ -16,6 +16,8 @@
  *   REPLY_TO         optional – reply-to address on emails, e.g. registrations@txiorg.com
  *   ORG_NAME         optional – defaults to "Texas IORG"
  *   CURRENCY         optional – defaults to USD
+ *   FEE_PERCENT      optional – card fee percent for the "cover the fee" option, default 3.49
+ *   FEE_FIXED        optional – card fixed fee in dollars, default 0.49
  *   CHECK_PAYABLE_TO optional – defaults to "Grand Assembly of Texas"
  *   CHECK_MAIL_TO    optional – check mailing address; use \n between lines
  */
@@ -24,7 +26,7 @@ var REG_SHEET = 'Registrations';
 var ATT_SHEET = 'Attendees';
 var REG_HEADERS = ['Submitted', 'Confirmation #', 'Event ID', 'Event', 'Event date', 'Registrant',
   'Email', 'Phone', 'Assembly', 'People', 'Amount due', 'Payment method', 'Status',
-  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes'];
+  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee'];
 // Base columns. Each event's per-person questions (attendeeFields in events.json) get their own
 // columns, added to the right the first time they're used. Columns are matched by header name.
 var ATT_HEADERS = ['Confirmation #', 'Event', 'First name', 'Last name', 'Registering as', 'Price',
@@ -103,6 +105,8 @@ function register(b) {
   total = Math.round(total * 100) / 100;
 
   var method = total === 0 ? 'None (free)' : (b.method === 'check' && ev.allowCheck ? 'Check' : 'Online');
+  var fee = method === 'Online' && b.coverFee ? processingFee(total) : 0;
+  total = Math.round((total + fee) * 100) / 100;
   var status = total === 0 ? 'Complete' : (method === 'Check' ? 'Awaiting check' : 'Awaiting payment');
 
   var lock = LockService.getScriptLock();
@@ -128,6 +132,7 @@ function register(b) {
     row['Status'] = status;
     row['Waiver accepted'] = ev.waiver ? (b.waiverAccepted ? 'Yes' : 'No') : '';
     row['Notes'] = clean(b.notes).slice(0, 2000);
+    row['Processing fee'] = fee;
     reg.appendRow(REG_HEADERS.map(function (h) { return row[h] == null ? '' : safeCell(row[h]); }));
 
     var records = people.map(function (p) {
@@ -143,9 +148,9 @@ function register(b) {
     SpreadsheetApp.flush();
 
     if (status !== 'Awaiting payment') {
-      sendConfirmation(ev, ref, name, clean(r.email), people, total, method, status);
+      sendConfirmation(ev, ref, name, clean(r.email), people, total, method, status, fee);
     }
-    return { ok: true, ref: ref, total: total, status: status };
+    return { ok: true, ref: ref, total: total, fee: fee, status: status };
   } finally {
     lock.releaseLock();
   }
@@ -253,7 +258,8 @@ function capture(ref, orderId) {
     SpreadsheetApp.flush();
 
     var ev = findEvent(v[COL['Event ID'] - 1]) || { title: v[COL['Event'] - 1], date: v[COL['Event date'] - 1] };
-    sendConfirmation(ev, ref, v[COL['Registrant'] - 1], v[COL['Email'] - 1], peopleFor(ref), paid, 'Online', 'Paid');
+    sendConfirmation(ev, ref, v[COL['Registrant'] - 1], v[COL['Email'] - 1], peopleFor(ref), paid, 'Online', 'Paid',
+      Number(v[COL['Processing fee'] - 1]) || 0);
     return { ok: true, status: 'Paid' };
   } finally {
     lock.releaseLock();
@@ -262,11 +268,12 @@ function capture(ref, orderId) {
 
 // ---------------------------------------------------------------- email
 
-function sendConfirmation(ev, ref, name, email, people, total, method, status) {
+function sendConfirmation(ev, ref, name, email, people, total, method, status, fee) {
   var org = prop('ORG_NAME', 'Texas IORG');
   var cur = prop('CURRENCY', 'USD');
   var fmt = function (n) { return '$' + Number(n).toFixed(2); };
   var lines = people.map(function (p) { return p.firstName + ' ' + p.lastName + ' – ' + p.label + (p.price ? ' (' + fmt(p.price) + ')' : ''); });
+  if (fee) lines.push('Card processing fee, which you chose to cover (' + fmt(fee) + '). Thank you!');
 
   var statusLine = status === 'Paid' ? 'Payment received: ' + fmt(total) + ' ' + cur + '. Thank you.'
     : status === 'Awaiting check' ? 'Amount due by check: ' + fmt(total) + '. Your registration is complete once the check arrives.'
@@ -351,8 +358,22 @@ function sheet(name, headers) {
     s = ss.insertSheet(name);
     s.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     s.setFrozenRows(1);
+  } else {
+    var have = s.getRange(1, 1, 1, headers.length).getValues()[0];
+    headers.forEach(function (h, i) {
+      if (have[i] === '' || have[i] == null) s.getRange(1, i + 1).setValue(h).setFontWeight('bold');
+    });
   }
   return s;
+}
+
+// Extra charged when someone chooses to cover the card fee, grossed up so the
+// Grand Assembly receives the full registration amount after PayPal's fee.
+function processingFee(amount) {
+  if (!(amount > 0)) return 0;
+  var pct = Number(prop('FEE_PERCENT', '3.49')) / 100;
+  var fixed = Number(prop('FEE_FIXED', '0.49'));
+  return Math.ceil(((amount + fixed) / (1 - pct) - amount) * 100 - 1e-9) / 100;
 }
 
 function findReg(ref) {

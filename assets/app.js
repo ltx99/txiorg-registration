@@ -72,7 +72,7 @@
       setTimeout(function () {
         if (body.action === "register") {
           var ref = "TX-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-          resolve({ ok: true, ref: ref, total: body._total, status: body._total ? "Awaiting payment" : "Complete" });
+          resolve({ ok: true, ref: ref, total: body._total, fee: body.fee || 0, status: body._total ? "Awaiting payment" : "Complete" });
         } else {
           resolve({ ok: true, status: "Paid" });
         }
@@ -258,6 +258,7 @@
       (paid
         ? '<fieldset class="step">' + stepHead(3, "How will you pay?") +
             '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, or PayPal</span></label>' +
+            (C.fee ? '<label class="choice fee-opt" id="fee-opt"><input type="checkbox" name="coverFee"> <span>Add <strong id="fee-amt"></strong> to cover the card processing fee, so the ' + esc(C.fee.recipient || "organization") + " receives the full amount. (Optional)</span></label>" : "") +
             (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, mailed so it arrives by ' + esc(fmtShort(ev.deadline || ev.date)) + "</span></label>" : "") +
           "</fieldset>"
         : "") +
@@ -420,6 +421,10 @@
 
     addAttendee();
 
+    form.addEventListener("change", function (e) {
+      if (e.target.name === "method" || e.target.name === "coverFee") updateReceipt();
+    });
+
     var asm = form.elements.assembly;
     if (asm && asm.tagName === "SELECT") {
       asm.addEventListener("change", function () {
@@ -465,6 +470,18 @@
     });
   }
 
+  // Same math as processingFee() in the Apps Script: grossed up so the org nets the full amount.
+  function feeFor(amount) {
+    if (!C.fee || !(amount > 0)) return 0;
+    var pct = Number(C.fee.percent) / 100, fixed = Number(C.fee.fixed);
+    return Math.ceil(((amount + fixed) / (1 - pct) - amount) * 100 - 1e-9) / 100;
+  }
+
+  function onlineSelected() {
+    var m = document.querySelector("input[name=method]:checked");
+    return !m || m.value === "online";
+  }
+
   function receiptHtml(lines, total) {
     var picked = lines.filter(function (l) { return l.price !== null; });
     if (!picked.length) return '<p class="empty">Choose who each person is registering as to see the total.</p>';
@@ -476,6 +493,16 @@
   function updateReceipt() {
     var lines = currentLines();
     var total = lines.reduce(function (s, l) { return s + (l.price || 0); }, 0);
+    var fee = feeFor(total);
+    var opt = $("#fee-opt"), box = document.querySelector("input[name=coverFee]");
+    if (opt) {
+      opt.hidden = !onlineSelected() || !fee;
+      $("#fee-amt").textContent = moneyExact(fee);
+    }
+    if (box && box.checked && opt && !opt.hidden) {
+      lines = lines.concat([{ name: "Card processing fee", label: "", price: fee }]);
+      total = Math.round((total + fee) * 100) / 100;
+    }
     var el = $("#receipt-lines");
     if (el) el.innerHTML = receiptHtml(lines, total);
     return total;
@@ -512,6 +539,9 @@
     });
     var total = attendees.reduce(function (s, a) { return s + a.price; }, 0);
     var methodEl = form.querySelector("input[name=method]:checked");
+    var method = total === 0 ? "none" : (methodEl ? methodEl.value : "online");
+    var coverFee = method === "online" && !!(form.elements.coverFee && form.elements.coverFee.checked);
+    var fee = coverFee ? feeFor(total) : 0;
     return {
       eventId: ev.id,
       registrant: {
@@ -522,14 +552,18 @@
       attendees: attendees,
       notes: v("notes"),
       waiverAccepted: !!(form.elements.waiver && form.elements.waiver.checked),
-      method: total === 0 ? "none" : (methodEl ? methodEl.value : "online"),
+      method: method,
+      coverFee: coverFee,
+      fee: fee,
       website: v("website"),
-      total: total
+      total: Math.round((total + fee) * 100) / 100
     };
   }
 
   function dataLines(data) {
-    return data.attendees.map(function (a) { return { name: a.firstName + " " + a.lastName, label: a.ticketLabel, price: a.price }; });
+    var lines = data.attendees.map(function (a) { return { name: a.firstName + " " + a.lastName, label: a.ticketLabel, price: a.price }; });
+    if (data.fee) lines.push({ name: "Card processing fee", label: "", price: data.fee });
+    return lines;
   }
 
   // Admission-ticket style confirmation
@@ -556,6 +590,7 @@
     var app = $("#app");
     var total = typeof res.total === "number" ? res.total : data.total;
     data.total = total;
+    if (typeof res.fee === "number") data.fee = res.fee;
     window.scrollTo(0, 0);
     var email = '<p class="muted">A confirmation email is on its way to ' + esc(data.registrant.email) + ".</p>";
 

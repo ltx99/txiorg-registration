@@ -31,6 +31,11 @@ window.TXIORG_CONFIG = {
     "West Texas": ["Abilene #86", "Amarillo-Palo Duro", "El Paso #4", "Horizon #384"]
   },
 
+  // Optional "cover the card fee" checkbox for online payments.
+  // Keep these in step with FEE_PERCENT / FEE_FIXED in the Apps Script (defaults 3.49 and 0.49).
+  // Set fee: null to hide the checkbox.
+  fee: { percent: 3.49, fixed: 0.49, recipient: "Grand Assembly" },
+
   // Shown when someone chooses to pay by check.
   check: {
     payableTo: "Grand Assembly of Texas",
