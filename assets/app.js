@@ -233,6 +233,9 @@
 
   function formHtml(ev) {
     var paid = !isFree(ev);
+    // Offer online payment only once PayPal is connected (or in demo mode, where it's simulated).
+    var onlineReady = DEMO || !!C.paypalClientId;
+    if (paid && !onlineReady && !ev.allowCheck) onlineReady = true; // no other way to pay; show it anyway
     var max = ev.maxAttendees || 25;
     return '<form id="reg-form" class="sheet" novalidate>' +
       '<fieldset class="step">' + stepHead(1, "Your contact information") +
@@ -257,15 +260,17 @@
 
       (paid
         ? '<fieldset class="step">' + stepHead(3, "How will you pay?") +
-            '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, PayPal or Venmo</span></label>' +
-            (C.fee ? '<label class="choice fee-opt" id="fee-opt"><input type="checkbox" name="coverFee"> <span>Add <strong id="fee-amt"></strong> to cover the card processing fee, so the ' + esc(C.fee.recipient || "organization") + " receives the full amount. (Optional)</span></label>" : "") +
-            (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, mailed so it arrives by ' + esc(fmtShort(ev.deadline || ev.date)) + "</span></label>" : "") +
+            (onlineReady
+              ? '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, PayPal or Venmo</span></label>' +
+                (C.fee ? '<label class="choice fee-opt" id="fee-opt"><input type="checkbox" name="coverFee"> <span>Add <strong id="fee-amt"></strong> to cover the card processing fee, so the ' + esc(C.fee.recipient || "organization") + " receives the full amount. (Optional)</span></label>" : "")
+              : "") +
+            (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"' + (onlineReady ? "" : " checked") + '> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, mailed so it arrives by ' + esc(fmtShort(ev.deadline || ev.date)) + "</span></label>" : "") +
           "</fieldset>"
         : "") +
 
       '<aside class="receipt" aria-live="polite"><h3>Your registration</h3><div id="receipt-lines"></div></aside>' +
       '<div class="form-actions"><div id="form-error"></div>' +
-        '<button type="submit" class="btn" id="submit-btn">' + (paid ? "Continue to payment" : "Register") + "</button>" +
+        '<button type="submit" class="btn" id="submit-btn">' + (paid && onlineReady ? "Continue" : "Register") + "</button>" +
       "</div>" +
     "</form>";
   }
@@ -479,7 +484,7 @@
 
   function onlineSelected() {
     var m = document.querySelector("input[name=method]:checked");
-    return !m || m.value === "online";
+    return m ? m.value === "online" : false;
   }
 
   function receiptHtml(lines, total) {
@@ -539,7 +544,7 @@
     });
     var total = attendees.reduce(function (s, a) { return s + a.price; }, 0);
     var methodEl = form.querySelector("input[name=method]:checked");
-    var method = total === 0 ? "none" : (methodEl ? methodEl.value : "online");
+    var method = total === 0 ? "none" : (methodEl ? methodEl.value : (C.paypalClientId || DEMO ? "online" : "check"));
     var coverFee = method === "online" && !!(form.elements.coverFee && form.elements.coverFee.checked);
     var fee = coverFee ? feeFor(total) : 0;
     return {
