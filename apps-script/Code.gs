@@ -104,7 +104,11 @@ function register(b) {
   });
   total = Math.round(total * 100) / 100;
 
-  var method = total === 0 ? 'None (free)' : (b.method === 'check' && ev.allowCheck ? 'Check' : 'Online');
+  var checksOk = ev.allowCheck && !(ev.checksOnlyBeforeDeadline && isLate(ev));
+  if (total > 0 && b.method === 'check' && !checksOk) {
+    throw new Error('Checks are no longer accepted for this event. Please choose online payment.');
+  }
+  var method = total === 0 ? 'None (free)' : (b.method === 'check' && checksOk ? 'Check' : 'Online');
   var late = total > 0 && isLate(ev) ? Number(ev.lateFee) : 0;
   total = Math.round((total + late) * 100) / 100;
   var fee = method === 'Online' && b.coverFee ? processingFee(total) : 0;

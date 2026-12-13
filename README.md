@@ -94,6 +94,7 @@ Add an entry to `events.json` and redeploy the site. Fields:
 | `open` | set `false` to close registration early (full, cancelled) |
 | `askAssembly` | ask for assembly name and number (default true) |
 | `allowCheck` | offer "pay by check" |
+| `checksOnlyBeforeDeadline` | `true` stops check payments after `deadline` (online only for late registrations) |
 | `maxAttendees` | most people on one registration (default 30) |
 | `tickets` | list of `{ "id", "label", "price", "minor" }`. `price: 0` is free. `minor: true` asks for a parent/guardian |
 | `attendeeFields` | extra questions per person: `{ "id", "label", "type": "text", "select" or "checkbox", "options": [...], "required": true }`. Add `"tickets": ["girl"]` to ask only for that registration type, and `"showWhen": "<checkbox id>"` to ask only when that box is checked. A `"date"` field can set `"ageMin"`/`"ageMax"` (checked against the event date). Each question gets its own column in the Attendees tab, named by `"column"` if set (otherwise the label); new columns are added on the right automatically. A `"derived"` field with `"display": false` is never shown but is saved: `"calc": "age", "from": "birthdate"` gives age on the event date, and adding `"ranges"` turns that age into a label such as Junior or Senior |

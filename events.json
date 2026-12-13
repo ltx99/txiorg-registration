@@ -13,6 +13,7 @@
     "open": true,
     "askAssembly": true,
     "allowCheck": true,
+    "checksOnlyBeforeDeadline": true,
     "maxAttendees": 30,
     "tickets": [
       {

@@ -37,6 +37,12 @@
   function isLate(ev) { return !!(ev.lateFee && ev.deadline && new Date() > new Date(ev.deadline + "T23:59:59")); }
   function lateFee(ev) { return isLate(ev) ? Number(ev.lateFee) : 0; }
 
+  // Checks can be turned off after the on-time deadline so late mail isn't missed.
+  function checkAllowed(ev) {
+    return !!ev.allowCheck && !(ev.checksOnlyBeforeDeadline && isLate(ev));
+  }
+  function onlineAvailable() { return DEMO || !!C.paypalClientId; }
+
   function isOpen(ev) {
     if (ev.open === false) return false;
     if (closeDate(ev) && new Date() > new Date(closeDate(ev) + "T23:59:59")) return false;
@@ -203,6 +209,11 @@
           (C.contactEmail ? ' Email <a href="mailto:' + esc(C.contactEmail) + '">' + esc(C.contactEmail) + "</a> if you need help." : "") + "</p></div>";
         return;
       }
+      if (!isFree(ev) && !onlineAvailable() && !checkAllowed(ev)) {
+        app.innerHTML = ticket(ev, { page: true }) + '<div class="panel"><p>Late registration is paid online, and online payment isn\'t available yet.' +
+          (C.contactEmail ? ' Email <a href="mailto:' + esc(C.contactEmail) + '">' + esc(C.contactEmail) + "</a> to register." : "") + "</p></div>";
+        return;
+      }
       app.innerHTML = ticket(ev, { page: true }) + formHtml(ev);
       wireForm(ev);
     }).catch(function (err) { showError(app, err.message); });
@@ -270,8 +281,7 @@
   function formHtml(ev) {
     var paid = !isFree(ev);
     // Offer online payment only once PayPal is connected (or in demo mode, where it's simulated).
-    var onlineReady = DEMO || !!C.paypalClientId;
-    if (paid && !onlineReady && !ev.allowCheck) onlineReady = true; // no other way to pay; show it anyway
+    var onlineReady = onlineAvailable();
     var max = ev.maxAttendees || 30;
     return '<form id="reg-form" class="sheet" novalidate>' +
       '<fieldset class="step">' + stepHead(1, "Your contact information") +
@@ -297,11 +307,12 @@
 
       (paid
         ? '<fieldset class="step">' + stepHead(3, "How will you pay?") +
+            (ev.allowCheck && !checkAllowed(ev) ? '<p class="step-note">Checks are no longer accepted after ' + esc(fmtShort(ev.deadline)) + ". Late registrations are paid online.</p>" : "") +
             (onlineReady
               ? '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, PayPal or Venmo</span></label>' +
                 (C.fee ? '<label class="choice fee-opt" id="fee-opt"><input type="checkbox" name="coverFee"> <span>Add <strong id="fee-amt"></strong> to cover the card processing fee, so the ' + esc(C.fee.recipient || "organization") + " receives the full amount. (Optional)</span></label>" : "")
               : "") +
-            (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"' + (onlineReady ? "" : " checked") + '> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, ' + (isLate(ev) ? "mailed right away" : "mailed so it arrives by " + esc(fmtShort(ev.deadline || ev.date))) + "</span></label>" : "") +
+            (checkAllowed(ev) ? '<label class="choice"><input type="radio" name="method" value="check"' + (onlineReady ? "" : " checked") + '> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, ' + (isLate(ev) ? "mailed right away" : "mailed so it arrives by " + esc(fmtShort(ev.deadline || ev.date))) + "</span></label>" : "") +
           "</fieldset>"
         : "") +
 
