@@ -32,9 +32,14 @@
   }
   function today() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 
+  // "deadline" is the on-time date; "closes" (if set) is when registration actually stops.
+  function closeDate(ev) { return ev.closes || ev.deadline; }
+  function isLate(ev) { return !!(ev.lateFee && ev.deadline && new Date() > new Date(ev.deadline + "T23:59:59")); }
+  function lateFee(ev) { return isLate(ev) ? Number(ev.lateFee) : 0; }
+
   function isOpen(ev) {
     if (ev.open === false) return false;
-    if (ev.deadline && new Date() > new Date(ev.deadline + "T23:59:59")) return false;
+    if (closeDate(ev) && new Date() > new Date(closeDate(ev) + "T23:59:59")) return false;
     if (parseDay(ev.date) < today()) return false;
     return true;
   }
@@ -72,7 +77,7 @@
       setTimeout(function () {
         if (body.action === "register") {
           var ref = "TX-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-          resolve({ ok: true, ref: ref, total: body._total, fee: body.fee || 0, status: body._total ? "Awaiting payment" : "Complete" });
+          resolve({ ok: true, ref: ref, total: body._total, fee: body.fee || 0, lateFee: body.lateFee || 0, status: body._total ? "Awaiting payment" : "Complete" });
         } else {
           resolve({ ok: true, status: "Paid" });
         }
@@ -126,18 +131,32 @@
     "</dl>";
   }
 
+  function deadlineText(ev, long) {
+    if (!ev.deadline) return "";
+    var tag = long ? "p" : "span";
+    var txt;
+    if (ev.lateFee) {
+      txt = isLate(ev)
+        ? "Late registration: a " + money(ev.lateFee) + " late fee applies" + (ev.closes ? ". Closes " + fmtShort(ev.closes) : "") + "."
+        : (long ? "Register by " : "Register by ") + fmtShort(ev.deadline) + " to avoid a " + money(ev.lateFee) + " late fee.";
+    } else {
+      txt = (long ? "Registration closes " : "Closes ") + fmtShort(closeDate(ev)) + (long ? "." : "");
+    }
+    return "<" + tag + ' class="closes">' + esc(txt) + "</" + tag + ">";
+  }
+
   function ticket(ev, opts) {
     opts = opts || {};
     var open = isOpen(ev);
     var heading = opts.page ? "h1" : "h2";
     var foot = "";
     if (opts.page) {
-      foot = ev.deadline ? '<p class="closes">Registration closes ' + esc(fmtShort(ev.deadline)) + ".</p>" : "";
+      foot = deadlineText(ev, true);
     } else {
       foot = '<div class="ticket-foot">' +
         (open
           ? '<a class="btn" href="register.html?event=' + encodeURIComponent(ev.id) + '">Register</a>' +
-            (ev.deadline ? '<span class="closes">Closes ' + esc(fmtShort(ev.deadline)) + "</span>" : "")
+            deadlineText(ev, false)
           : '<span class="closed">Registration is closed</span>') +
       "</div>";
     }
@@ -282,7 +301,7 @@
               ? '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, PayPal or Venmo</span></label>' +
                 (C.fee ? '<label class="choice fee-opt" id="fee-opt"><input type="checkbox" name="coverFee"> <span>Add <strong id="fee-amt"></strong> to cover the card processing fee, so the ' + esc(C.fee.recipient || "organization") + " receives the full amount. (Optional)</span></label>" : "")
               : "") +
-            (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"' + (onlineReady ? "" : " checked") + '> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, mailed so it arrives by ' + esc(fmtShort(ev.deadline || ev.date)) + "</span></label>" : "") +
+            (ev.allowCheck ? '<label class="choice"><input type="radio" name="method" value="check"' + (onlineReady ? "" : " checked") + '> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, ' + (isLate(ev) ? "mailed right away" : "mailed so it arrives by " + esc(fmtShort(ev.deadline || ev.date))) + "</span></label>" : "") +
           "</fieldset>"
         : "") +
 
@@ -533,6 +552,11 @@
   function updateReceipt() {
     var lines = currentLines();
     var total = lines.reduce(function (s, l) { return s + (l.price || 0); }, 0);
+    var late = total > 0 ? lateFee(state.ev) : 0;
+    if (late && lines.some(function (l) { return l.price !== null; })) {
+      lines = lines.concat([{ name: "Late registration fee", label: "", price: late }]);
+      total += late;
+    }
     var fee = feeFor(total);
     var opt = $("#fee-opt"), box = document.querySelector("input[name=coverFee]");
     if (opt) {
@@ -579,6 +603,8 @@
       };
     });
     var total = attendees.reduce(function (s, a) { return s + a.price; }, 0);
+    var late = total > 0 ? lateFee(ev) : 0;
+    total += late;
     var methodEl = form.querySelector("input[name=method]:checked");
     var method = total === 0 ? "none" : (methodEl ? methodEl.value : (C.paypalClientId || DEMO ? "online" : "check"));
     var coverFee = method === "online" && !!(form.elements.coverFee && form.elements.coverFee.checked);
@@ -597,6 +623,7 @@
       method: method,
       coverFee: coverFee,
       fee: fee,
+      lateFee: late,
       website: v("website"),
       total: Math.round((total + fee) * 100) / 100
     };
@@ -612,6 +639,7 @@
 
   function dataLines(data) {
     var lines = data.attendees.map(function (a) { return { name: a.firstName + " " + a.lastName, label: a.ticketLabel, price: a.price }; });
+    if (data.lateFee) lines.push({ name: "Late registration fee", label: "", price: data.lateFee });
     if (data.fee) lines.push({ name: "Card processing fee", label: "", price: data.fee });
     return lines;
   }
@@ -641,6 +669,7 @@
     var total = typeof res.total === "number" ? res.total : data.total;
     data.total = total;
     if (typeof res.fee === "number") data.fee = res.fee;
+    if (typeof res.lateFee === "number") data.lateFee = res.lateFee;
     window.scrollTo(0, 0);
     var email = '<p class="muted">A confirmation email is on its way to ' + esc(data.registrant.email) + ".</p>";
 
@@ -655,7 +684,7 @@
           "<p>Make a check for <strong>" + moneyExact(total) + "</strong> payable to <strong>" + esc(ch.payableTo || "") + "</strong>.</p>" +
           '<p class="pre">' + esc(ch.mailTo || "") + "</p>" +
           (ch.note ? "<p>" + esc(ch.note) + "</p>" : "") +
-          (ev.deadline ? "<p>It needs to arrive by " + esc(fmtShort(ev.deadline)) + ". Your registration is complete once it does.</p>" : "") +
+          (ev.deadline && !isLate(ev) ? "<p>It needs to arrive by " + esc(fmtShort(ev.deadline)) + ". Your registration is complete once it does.</p>" : "<p>Please mail it right away. Your registration is complete once it arrives.</p>") +
         "</div>";
       return;
     }

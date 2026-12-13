@@ -8,6 +8,8 @@
     "address": "715 Columbus Ave\nWaco, TX 76701",
     "summary": "Texas IORG Mid-Year in Waco.",
     "deadline": "2027-01-15",
+    "closes": "2027-01-29",
+    "lateFee": 25,
     "open": true,
     "askAssembly": true,
     "allowCheck": true,

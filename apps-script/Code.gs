@@ -26,7 +26,7 @@ var REG_SHEET = 'Registrations';
 var ATT_SHEET = 'Attendees';
 var REG_HEADERS = ['Submitted', 'Confirmation #', 'Event ID', 'Event', 'Event date', 'Registrant',
   'Email', 'Phone', 'Assembly', 'People', 'Amount due', 'Payment method', 'Status',
-  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee', 'Registrant title'];
+  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee', 'Registrant title', 'Late fee'];
 // Base columns. Each event's per-person questions (attendeeFields in events.json) get their own
 // columns, added to the right the first time they're used. Columns are matched by header name.
 var ATT_HEADERS = ['Confirmation #', 'Event', 'First name', 'Last name', 'Title', 'Registering as', 'Price',
@@ -105,6 +105,8 @@ function register(b) {
   total = Math.round(total * 100) / 100;
 
   var method = total === 0 ? 'None (free)' : (b.method === 'check' && ev.allowCheck ? 'Check' : 'Online');
+  var late = total > 0 && isLate(ev) ? Number(ev.lateFee) : 0;
+  total = Math.round((total + late) * 100) / 100;
   var fee = method === 'Online' && b.coverFee ? processingFee(total) : 0;
   total = Math.round((total + fee) * 100) / 100;
   var status = total === 0 ? 'Complete' : (method === 'Check' ? 'Awaiting check' : 'Awaiting payment');
@@ -134,6 +136,7 @@ function register(b) {
     row['Notes'] = clean(b.notes).slice(0, 2000);
     row['Processing fee'] = fee;
     row['Registrant title'] = clean(r.title);
+    row['Late fee'] = late;
     reg.appendRow(REG_HEADERS.map(function (h) { return row[h] == null ? '' : safeCell(row[h]); }));
 
     var records = people.map(function (p) {
@@ -149,9 +152,9 @@ function register(b) {
     SpreadsheetApp.flush();
 
     if (status !== 'Awaiting payment') {
-      sendConfirmation(ev, ref, name, clean(r.email), people, total, method, status, fee);
+      sendConfirmation(ev, ref, name, clean(r.email), people, total, method, status, fee, late);
     }
-    return { ok: true, ref: ref, total: total, fee: fee, status: status };
+    return { ok: true, ref: ref, total: total, fee: fee, lateFee: late, status: status };
   } finally {
     lock.releaseLock();
   }
@@ -260,7 +263,7 @@ function capture(ref, orderId) {
 
     var ev = findEvent(v[COL['Event ID'] - 1]) || { title: v[COL['Event'] - 1], date: v[COL['Event date'] - 1] };
     sendConfirmation(ev, ref, v[COL['Registrant'] - 1], v[COL['Email'] - 1], peopleFor(ref), paid, 'Online', 'Paid',
-      Number(v[COL['Processing fee'] - 1]) || 0);
+      Number(v[COL['Processing fee'] - 1]) || 0, Number(v[COL['Late fee'] - 1]) || 0);
     return { ok: true, status: 'Paid' };
   } finally {
     lock.releaseLock();
@@ -269,11 +272,12 @@ function capture(ref, orderId) {
 
 // ---------------------------------------------------------------- email
 
-function sendConfirmation(ev, ref, name, email, people, total, method, status, fee) {
+function sendConfirmation(ev, ref, name, email, people, total, method, status, fee, late) {
   var org = prop('ORG_NAME', 'Texas IORG');
   var cur = prop('CURRENCY', 'USD');
   var fmt = function (n) { return '$' + Number(n).toFixed(2); };
   var lines = people.map(function (p) { return p.firstName + ' ' + p.lastName + ' – ' + p.label + (p.price ? ' (' + fmt(p.price) + ')' : ''); });
+  if (late) lines.push('Late registration fee (' + fmt(late) + ')');
   if (fee) lines.push('Card processing fee, which you chose to cover (' + fmt(fee) + '). Thank you!');
 
   var statusLine = status === 'Paid' ? 'Payment received: ' + fmt(total) + ' ' + cur + '. Thank you.'
@@ -284,13 +288,13 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
   var payee = prop('CHECK_PAYABLE_TO', 'Grand Assembly of Texas');
   var mailTo = prop('CHECK_MAIL_TO', 'Texas IORG Event Registration\nP.O. Box 104\nLeander, TX 78646').replace(/\\n/g, '\n');
   var byCheck = status === 'Awaiting check';
-  var due = ev.deadline ? prettyDate(ev.deadline) : '';
+  var due = ev.deadline && !late ? prettyDate(ev.deadline) : '';
   var checkText = byCheck
     ? 'How to pay by check:\n' +
       '  Make the check for ' + fmt(total) + ' payable to "' + payee + '".\n' +
       '  Write ' + ref + ' on the memo line.\n' +
       '  Mail it to:\n' + mailTo.split('\n').map(function (l) { return '    ' + l; }).join('\n') + '\n' +
-      (due ? '  It needs to arrive by ' + due + '.\n' : '') + '\n'
+      (due ? '  It needs to arrive by ' + due + '.\n' : '  Please mail it right away.\n') + '\n'
     : '';
   var checkHtml = byCheck
     ? '<div style="border:2px solid #b8860b;background:#fbf4e0;padding:12px 16px;margin:16px 0">' +
@@ -298,7 +302,7 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '<p style="margin:0 0 8px">Make the check for <strong>' + h(fmt(total)) + '</strong> payable to <strong>' + h(payee) + '</strong>.<br>' +
       'Write <strong>' + h(ref) + '</strong> on the memo line.</p>' +
       '<p style="margin:0 0 8px">Mail it to:<br>' + mailTo.split('\n').map(h).join('<br>') + '</p>' +
-      (due ? '<p style="margin:0">It needs to arrive by ' + h(due) + '.</p>' : '') + '</div>'
+      (due ? '<p style="margin:0">It needs to arrive by ' + h(due) + '.</p>' : '<p style="margin:0">Please mail it right away.</p>') + '</div>'
     : '';
   var addr = ev.address ? String(ev.address).replace(/\n/g, ', ') : '';
 
@@ -343,11 +347,20 @@ function findEvent(id) {
   return JSON.parse(raw).filter(function (e) { return e.id === id; })[0] || null;
 }
 
+function todayStr() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+// "deadline" is the on-time date; "closes" (if set) is when registration stops.
+function isLate(ev) {
+  return !!(ev.lateFee && ev.deadline && todayStr() > ev.deadline);
+}
+
 function eventOpen(ev) {
   if (ev.open === false) return false;
-  var tz = Session.getScriptTimeZone();
-  var todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
-  if (ev.deadline && todayStr > ev.deadline) return false;
+  var todayStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  var closes = ev.closes || ev.deadline;
+  if (closes && todayStr > closes) return false;
   if (ev.date && todayStr > ev.date) return false;
   return true;
 }

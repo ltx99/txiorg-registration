@@ -88,7 +88,9 @@ Add an entry to `events.json` and redeploy the site. Fields:
 | `date` | `YYYY-MM-DD`. Events drop off the list after this date |
 | `time`, `location` | display text. `location` is the venue name |
 | `address` | street on the first line, city/state/ZIP on the second, separated by `\n`. A "Get directions" link is added automatically |
-| `deadline` | `YYYY-MM-DD`. Registration closes after this day |
+| `deadline` | `YYYY-MM-DD`. The on-time deadline. Without `closes`, registration closes after this day |
+| `closes` | `YYYY-MM-DD`, optional. Registration stays open until the end of this day |
+| `lateFee` | optional dollar amount added to each registration made after `deadline` |
 | `open` | set `false` to close registration early (full, cancelled) |
 | `askAssembly` | ask for assembly name and number (default true) |
 | `allowCheck` | offer "pay by check" |
