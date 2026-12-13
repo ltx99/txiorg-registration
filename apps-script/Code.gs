@@ -81,7 +81,7 @@ function register(b) {
   if (ev.waiver && !b.waiverAccepted) throw new Error('Please accept the permission statement.');
 
   var list = Array.isArray(b.attendees) ? b.attendees : [];
-  var max = ev.maxAttendees || 25;
+  var max = ev.maxAttendees || 30;
   if (!list.length) throw new Error('Add at least one person.');
   if (list.length > max) throw new Error('This event allows up to ' + max + ' people per registration.');
 

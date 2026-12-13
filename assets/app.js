@@ -236,7 +236,7 @@
     // Offer online payment only once PayPal is connected (or in demo mode, where it's simulated).
     var onlineReady = DEMO || !!C.paypalClientId;
     if (paid && !onlineReady && !ev.allowCheck) onlineReady = true; // no other way to pay; show it anyway
-    var max = ev.maxAttendees || 25;
+    var max = ev.maxAttendees || 30;
     return '<form id="reg-form" class="sheet" novalidate>' +
       '<fieldset class="step">' + stepHead(1, "Your contact information") +
         '<p class="step-note">The confirmation goes to this email. If you are registering girls from your assembly, use your own name here.</p>' +
@@ -334,7 +334,7 @@
   function wireForm(ev) {
     var form = $("#reg-form");
     var box = $("#attendees");
-    var max = ev.maxAttendees || 25;
+    var max = ev.maxAttendees || 30;
 
     function renumber() {
       var cards = $all(".attendee", box);

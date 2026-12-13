@@ -11,7 +11,7 @@
     "open": true,
     "askAssembly": true,
     "allowCheck": true,
-    "maxAttendees": 25,
+    "maxAttendees": 30,
     "tickets": [
       {
         "id": "girl",
