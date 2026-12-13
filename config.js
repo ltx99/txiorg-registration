@@ -18,7 +18,7 @@ window.TXIORG_CONFIG = {
   paymentProvider: "zeffy",
 
   // Zeffy: the link to the "Registration payment" form. Online payment stays hidden until this is set.
-  zeffyUrl: "", // https://www.zeffy.com/en-US/ticketing/registration-payment-4 (turn on once Zeffy account setup is complete)
+  zeffyUrl: "https://www.zeffy.com/en-US/ticketing/registration-payment-4",
 
   // PayPal (only if paymentProvider is "paypal"): REST app Client ID. The secret goes in Apps Script.
   paypalClientId: "",
