@@ -47,7 +47,7 @@ window.TXIORG_CONFIG = {
   titles: {
     adult: {
       "Assembly": ["Mother Advisor", "Board Chairman", "Advisory Board Member", "Rainbow Dad",
-        "Parent or Guardian", "Majority Member", "Friend of Rainbow"],
+        "Parent", "Guardian", "Majority Member", "Friend of Rainbow"],
       "Grand": ["Grand Deputy", "Grand Executive Committee", "Grand Committee Member",
         "Grand Finance Committee", "Grand Assembly Chairman", "State Rainbow Dad"],
       "Supreme": ["Supreme Deputy", "Supreme Inspector", "Past Supreme Inspector",
