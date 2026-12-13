@@ -36,6 +36,27 @@ window.TXIORG_CONFIG = {
   // Set fee: null to hide the checkbox.
   fee: { percent: 3.49, fixed: 0.49, recipient: "Grand Assembly" },
 
+  // Title dropdowns. "girl" is used for girls (tickets marked "minor"), "adult" for everyone else
+  // and for the person registering. "Other" (type your own) is added automatically. Edit freely.
+  titles: {
+    adult: {
+      "Assembly": ["Mother Advisor", "Board Chairman", "Advisory Board Member", "Rainbow Dad",
+        "Parent or Guardian", "Majority Member", "Friend of Rainbow"],
+      "Grand": ["Grand Deputy", "Grand Executive Committee", "Grand Committee Member",
+        "Grand Finance Committee", "Grand Assembly Chairman", "State Rainbow Dad"],
+      "Supreme": ["Supreme Deputy", "Supreme Inspector", "Past Supreme Inspector",
+        "Supreme Officer", "Member of the House of Gold"]
+    },
+    girl: {
+      "Grand": ["Grand Worthy Advisor", "Grand Floor Officer", "Grand Representative",
+        "Jr. Member, Grand Executive Committee", "Grand Flag Bearer", "Miss Service to Texas"],
+      "Assembly": ["Worthy Advisor", "Associate Worthy Advisor", "Charity", "Hope", "Faith",
+        "Drill Leader", "Love", "Religion", "Nature", "Immortality", "Fidelity", "Patriotism", "Service",
+        "Chaplain", "Recorder", "Treasurer", "Confidential Observer", "Outer Observer", "Musician",
+        "Choir Director", "Member"]
+    }
+  },
+
   // Shown when someone chooses to pay by check.
   check: {
     payableTo: "Grand Assembly of Texas",

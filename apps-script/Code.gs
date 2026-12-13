@@ -26,10 +26,10 @@ var REG_SHEET = 'Registrations';
 var ATT_SHEET = 'Attendees';
 var REG_HEADERS = ['Submitted', 'Confirmation #', 'Event ID', 'Event', 'Event date', 'Registrant',
   'Email', 'Phone', 'Assembly', 'People', 'Amount due', 'Payment method', 'Status',
-  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee'];
+  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee', 'Registrant title'];
 // Base columns. Each event's per-person questions (attendeeFields in events.json) get their own
 // columns, added to the right the first time they're used. Columns are matched by header name.
-var ATT_HEADERS = ['Confirmation #', 'Event', 'First name', 'Last name', 'Registering as', 'Price',
+var ATT_HEADERS = ['Confirmation #', 'Event', 'First name', 'Last name', 'Title', 'Registering as', 'Price',
   'Guardian name', 'Guardian phone', 'Registrant email', 'Assembly'];
 
 // Column numbers in the Registrations sheet (1-based)
@@ -97,7 +97,7 @@ function register(b) {
     var price = Number(t.price || 0);
     total += price;
     return {
-      firstName: clean(a.firstName), lastName: clean(a.lastName), label: t.label, price: price,
+      firstName: clean(a.firstName), lastName: clean(a.lastName), title: clean(a.title), label: t.label, price: price,
       guardianName: t.minor ? clean(a.guardianName) : '', guardianPhone: t.minor ? clean(a.guardianPhone) : '',
       answers: answersFor(ev, t, a.extra || {}, clean(a.firstName))
     };
@@ -133,11 +133,12 @@ function register(b) {
     row['Waiver accepted'] = ev.waiver ? (b.waiverAccepted ? 'Yes' : 'No') : '';
     row['Notes'] = clean(b.notes).slice(0, 2000);
     row['Processing fee'] = fee;
+    row['Registrant title'] = clean(r.title);
     reg.appendRow(REG_HEADERS.map(function (h) { return row[h] == null ? '' : safeCell(row[h]); }));
 
     var records = people.map(function (p) {
       var rec = {
-        'Confirmation #': ref, 'Event': ev.title, 'First name': p.firstName, 'Last name': p.lastName,
+        'Confirmation #': ref, 'Event': ev.title, 'First name': p.firstName, 'Last name': p.lastName, 'Title': p.title,
         'Registering as': p.label, 'Price': p.price, 'Guardian name': p.guardianName,
         'Guardian phone': p.guardianPhone, 'Registrant email': clean(r.email), 'Assembly': clean(r.assembly)
       };
@@ -359,9 +360,14 @@ function sheet(name, headers) {
     s.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     s.setFrozenRows(1);
   } else {
-    var have = s.getRange(1, 1, 1, headers.length).getValues()[0];
-    headers.forEach(function (h, i) {
-      if (have[i] === '' || have[i] == null) s.getRange(1, i + 1).setValue(h).setFontWeight('bold');
+    // Add any header this version of the script expects but the tab doesn't have yet, at the end.
+    var lastCol = Math.max(s.getLastColumn(), 1);
+    var have = s.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+    headers.forEach(function (h) {
+      if (have.indexOf(h) < 0) {
+        have.push(h);
+        s.getRange(1, have.length).setValue(h).setFontWeight('bold');
+      }
     });
   }
   return s;

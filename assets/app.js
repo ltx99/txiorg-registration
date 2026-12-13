@@ -227,6 +227,23 @@
       '<input id="f-assemblyOther" type="text" name="assemblyOther"></div>';
   }
 
+  // Grouped title dropdown with an "Other" choice that reveals a text box.
+  function titleField(name, label, kind, full) {
+    var groups = (C.titles && C.titles[kind]) || {};
+    var idAttr = "f-" + name.replace(/[^a-z0-9]/gi, "-");
+    var opts = Object.keys(groups).map(function (g) {
+      return '<optgroup label="' + esc(g) + '">' + groups[g].map(function (t) {
+        return '<option value="' + esc(t) + '">' + esc(t) + "</option>";
+      }).join("") + "</optgroup>";
+    }).join("");
+    return '<div class="title-field' + (full ? " full" : "") + '" data-kind="' + kind + '">' +
+      '<label for="' + idAttr + '">' + esc(label) + ' <span class="req" aria-hidden="true">*</span></label>' +
+      '<select id="' + idAttr + '" name="' + esc(name) + '" required><option value="">Choose…</option>' + opts +
+      '<option value="__other">Other (type it in)</option></select>' +
+      '<input type="text" name="' + esc(name) + 'Other" class="title-other" placeholder="Title" hidden aria-label="' + esc(label) + ', other">' +
+      "</div>";
+  }
+
   function stepHead(n, title) {
     return '<div class="step-head"><span class="step-n" aria-hidden="true">' + n + "</span><h2>" + esc(title) + "</h2></div>";
   }
@@ -245,6 +262,7 @@
           field("lastName", "Last name", "text", { required: true, autocomplete: "family-name" }) +
           field("email", "Email", "email", { required: true, autocomplete: "email" }) +
           field("phone", "Mobile phone", "tel", { required: true, autocomplete: "tel" }) +
+          (C.titles ? titleField("title", "Your title", "adult", true) : "") +
           (ev.askAssembly !== false ? assemblyField() : "") +
         "</div>" +
       "</fieldset>" +
@@ -303,6 +321,7 @@
         field(p + "firstName", "First name", "text", { required: true }) +
         field(p + "lastName", "Last name", "text", { required: true }) +
         field(p + "ticket", "Registering as", "select", { required: true, full: true, options: ticketOpts }) +
+        (C.titles ? '<div class="title-slot full" hidden></div>' : "") +
         '<div class="guardian" hidden><p>Parent or guardian</p>' +
           field(p + "guardianName", "Name", "text", {}) +
           field(p + "guardianPhone", "Phone", "tel", {}) +
@@ -373,6 +392,16 @@
       var minor = !!(t && t.minor);
       g.hidden = !minor;
       $all("input", g).forEach(function (i) { i.required = minor; });
+      var slot = $(".title-slot", card);
+      if (slot) {
+        var kind = t ? (t.minor ? "girl" : "adult") : "";
+        var cur = $(".title-field", slot);
+        if (!kind) { slot.hidden = true; slot.innerHTML = ""; }
+        else if (!cur || cur.getAttribute("data-kind") !== kind) {
+          slot.innerHTML = titleField("a" + card.getAttribute("data-n") + "_title", "Title", kind, true);
+          slot.hidden = false;
+        }
+      }
       syncExtras(card);
     }
 
@@ -427,6 +456,12 @@
     addAttendee();
 
     form.addEventListener("change", function (e) {
+      if (e.target.closest && e.target.closest(".title-field") && e.target.tagName === "SELECT") {
+        var other = e.target.parentNode.querySelector(".title-other");
+        var on = e.target.value === "__other";
+        other.hidden = !on; other.required = on;
+        if (on) other.focus(); else other.value = "";
+      }
       if (e.target.name === "method" || e.target.name === "coverFee") updateReceipt();
     });
 
@@ -532,6 +567,7 @@
         extra[f.label] = f.type === "checkbox" ? (el && el.checked ? "Yes" : "No") : v(p + "x_" + f.id);
       });
       return {
+        title: titleValue(form, p + "title"),
         firstName: v(p + "firstName"),
         lastName: v(p + "lastName"),
         ticketId: t.id,
@@ -552,7 +588,8 @@
       registrant: {
         firstName: v("firstName"), lastName: v("lastName"),
         email: v("email"), phone: v("phone"),
-        assembly: v("assembly") === "__other" ? "Other: " + v("assemblyOther") : v("assembly")
+        assembly: v("assembly") === "__other" ? "Other: " + v("assemblyOther") : v("assembly"),
+        title: titleValue(form, "title")
       },
       attendees: attendees,
       notes: v("notes"),
@@ -563,6 +600,14 @@
       website: v("website"),
       total: Math.round((total + fee) * 100) / 100
     };
+  }
+
+  function titleValue(form, name) {
+    var sel = form.elements[name];
+    if (!sel || !sel.value) return "";
+    if (sel.value !== "__other") return sel.value;
+    var o = form.elements[name + "Other"];
+    return o ? String(o.value || "").trim() : "";
   }
 
   function dataLines(data) {
