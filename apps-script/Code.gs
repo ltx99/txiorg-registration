@@ -318,7 +318,7 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
 
   // Check instructions (override with CHECK_PAYABLE_TO / CHECK_MAIL_TO script properties).
   var payee = prop('CHECK_PAYABLE_TO', 'Grand Assembly of Texas');
-  var mailTo = prop('CHECK_MAIL_TO', 'Texas IORG Event Registration\nP.O. Box 104\nLeander, TX 78646').replace(/\\n/g, '\n');
+  var mailTo = prop('CHECK_MAIL_TO', '[check mailing address removed]\n[removed]\n[removed]').replace(/\\n/g, '\n');
   var byCheck = status === 'Awaiting check';
   var due = ev.deadline && !late ? prettyDate(ev.deadline) : '';
   var checkText = byCheck
