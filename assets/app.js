@@ -41,7 +41,11 @@
   function checkAllowed(ev) {
     return !!ev.allowCheck && !(ev.checksOnlyBeforeDeadline && isLate(ev));
   }
-  function onlineAvailable() { return DEMO || !!C.paypalClientId; }
+  function provider() { return C.paymentProvider || "paypal"; }
+  function onlineAvailable() {
+    if (DEMO) return true;
+    return provider() === "zeffy" ? !!C.zeffyUrl : !!C.paypalClientId;
+  }
 
   function isOpen(ev) {
     if (ev.open === false) return false;
@@ -309,7 +313,7 @@
         ? '<fieldset class="step">' + stepHead(3, "How will you pay?") +
             (ev.allowCheck && !checkAllowed(ev) ? '<p class="step-note">Checks are no longer accepted after ' + esc(fmtShort(ev.deadline)) + ". Late registrations are paid online.</p>" : "") +
             (onlineReady
-              ? '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> with a debit or credit card, PayPal or Venmo</span></label>' +
+              ? '<label class="choice"><input type="radio" name="method" value="online" checked> <span><strong>Online now</strong> ' + (provider() === "zeffy" ? "on Zeffy, with a debit or credit card, Apple Pay, Google Pay or bank transfer" : "with a debit or credit card, PayPal or Venmo") + '</span></label>' +
                 (C.fee ? '<label class="choice fee-opt" id="fee-opt"><input type="checkbox" name="coverFee"> <span>Add <strong id="fee-amt"></strong> to cover the card processing fee, so the ' + esc(C.fee.recipient || "organization") + " receives the full amount. (Optional)</span></label>" : "")
               : "") +
             (checkAllowed(ev) ? '<label class="choice"><input type="radio" name="method" value="check"' + (onlineReady ? "" : " checked") + '> <span><strong>By check</strong> payable to <strong>' + esc((C.check && C.check.payableTo) || "") + '</strong>, ' + (isLate(ev) ? "mailed right away" : "mailed so it arrives by " + esc(fmtShort(ev.deadline || ev.date))) + "</span></label>" : "") +
@@ -617,7 +621,7 @@
     var late = total > 0 ? lateFee(ev) : 0;
     total += late;
     var methodEl = form.querySelector("input[name=method]:checked");
-    var method = total === 0 ? "none" : (methodEl ? methodEl.value : (C.paypalClientId || DEMO ? "online" : "check"));
+    var method = total === 0 ? "none" : (methodEl ? methodEl.value : (onlineAvailable() ? "online" : "check"));
     var coverFee = method === "online" && !!(form.elements.coverFee && form.elements.coverFee.checked);
     var fee = coverFee ? feeFor(total) : 0;
     return {
@@ -708,7 +712,42 @@
         '<div id="pay-status"></div>' +
         '<div id="paypal-buttons"></div>' +
       "</div>";
+    if (provider() === "zeffy") { mountZeffy(ev, data, res.ref); return; }
     mountPayPal(ev, data, res.ref);
+  }
+
+  // Zeffy: the payer opens our Zeffy form, enters the amount and the confirmation number.
+  // The Apps Script matches the payment and marks the registration Paid.
+  function mountZeffy(ev, data, ref) {
+    var holder = $("#paypal-buttons");
+    var panel = holder.closest(".panel");
+    // replace the generic PayPal wording above the buttons
+    $all("p", panel).forEach(function (pEl) { if (/PayPal/.test(pEl.textContent)) pEl.remove(); });
+    var url = C.zeffyUrl || "#";
+    holder.innerHTML =
+      '<ol class="pay-steps">' +
+        "<li>Select <strong>Pay on Zeffy</strong>. It opens in a new tab.</li>" +
+        "<li>Enter <strong>" + moneyExact(data.total) + "</strong> as the amount.</li>" +
+        '<li>When asked for your confirmation number, enter <span class="ref">' + esc(ref) + "</span> " +
+          '<button type="button" class="btn link" id="copy-ref">Copy</button></li>' +
+        "<li>Finish paying. Zeffy asks for an optional tip; it goes to Zeffy, so you can set it to $0.</li>" +
+      "</ol>" +
+      '<p><a class="btn" id="zeffy-go" href="' + esc(url) + '" target="_blank" rel="noopener">Pay on Zeffy</a></p>' +
+      '<p class="muted">We\'ll mark your registration paid and email a receipt to ' + esc(data.registrant.email) +
+        " within about 15 minutes of your payment. These instructions are in your confirmation email too.</p>";
+    $("#copy-ref").addEventListener("click", function () {
+      var b = this;
+      try { navigator.clipboard.writeText(ref).then(function () { b.textContent = "Copied"; }); } catch (e) { b.textContent = ref; }
+    });
+    if (DEMO && !C.zeffyUrl) {
+      $("#zeffy-go").addEventListener("click", function (e) {
+        e.preventDefault();
+        alertDemo();
+      });
+    }
+    function alertDemo() {
+      $("#pay-status").innerHTML = '<div class="notice warn"><p>Demo mode: no Zeffy form is set, so nothing opens.</p></div>';
+    }
   }
 
   function mountPayPal(ev, data, ref) {

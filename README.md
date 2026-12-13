@@ -77,6 +77,25 @@ Or upload the folder to any existing web server. The pages need to be served ove
 
 To test locally: `python3 -m http.server` in this folder, then open http://localhost:8000.
 
+## Online payment with Zeffy
+
+Zeffy charges the Grand Assembly nothing. Registration happens on this site; payment happens on one Zeffy form.
+
+1. **Zeffy account** in the Grand Assembly's name (needs the EIN and a bank account in the Grand Assembly's name).
+2. **Create one ticketing form** named something like "TXIORG Registration Payment":
+   - One ticket, "Registration payment", with **Pay What You Can** turned on and a minimum of $30.
+   - One required **buyer question**: "Confirmation number" (short text).
+   - Use a ticketing form, not a donation form, so no tax receipts are issued for registration fees.
+3. **config.js:** set `zeffyUrl` to the form's link. Online payment appears on the site once this is set.
+4. **Apps Script properties:** `PAYMENT_PROVIDER` = `zeffy`, `ZEFFY_URL` = the same link, `ZEFFY_API_KEY` = a key from Zeffy > Settings > Integrations.
+5. In the Apps Script editor, run **installZeffySync** once. The script then checks Zeffy every 10 minutes.
+   Optionally point Zeffy's webhook at the web app's `/exec` URL so payments are picked up right away.
+6. Run **zeffyDebug** after the first test payment. It logs what Zeffy returns, so field names can be checked.
+
+How payments are matched: the confirmation number the payer typed (any capitalization), or failing that the payer's
+email plus the exact amount on a single unpaid registration. Matched rows become **Paid** (or **Check amount** if
+short) and a receipt is emailed. Anything else lands on the **Unmatched payments** tab, including possible duplicates.
+
 ## Adding an event
 
 Add an entry to `events.json` and redeploy the site. Fields:

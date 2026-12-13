@@ -18,6 +18,9 @@
  *   CURRENCY         optional – defaults to USD
  *   FEE_PERCENT      optional – card fee percent for the "cover the fee" option, default 3.49
  *   FEE_FIXED        optional – card fixed fee in dollars, default 0.49
+ *   PAYMENT_PROVIDER zeffy or paypal (default paypal)
+ *   ZEFFY_URL        link to the Zeffy "Registration payment" form (used in emails)
+ *   ZEFFY_API_KEY    from Zeffy > Settings > Integrations; lets the script read payments
  *   CHECK_PAYABLE_TO optional – defaults to "Grand Assembly of Texas"
  *   CHECK_MAIL_TO    optional – check mailing address; use \n between lines
  */
@@ -26,7 +29,7 @@ var REG_SHEET = 'Registrations';
 var ATT_SHEET = 'Attendees';
 var REG_HEADERS = ['Submitted', 'Confirmation #', 'Event ID', 'Event', 'Event date', 'Registrant',
   'Email', 'Phone', 'Assembly', 'People', 'Amount due', 'Payment method', 'Status',
-  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee', 'Registrant title', 'Late fee'];
+  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee', 'Registrant title', 'Late fee', 'Payment ID'];
 // Base columns. Each event's per-person questions (attendeeFields in events.json) get their own
 // columns, added to the right the first time they're used. Columns are matched by header name.
 var ATT_HEADERS = ['Confirmation #', 'Event', 'First name', 'Last name', 'Title', 'Registering as', 'Price',
@@ -49,6 +52,10 @@ function doPost(e) {
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (body.website) return json({ ok: true, ref: 'TX-000000', total: 0 }); // spam honeypot filled in
+    if (!body.action) {
+      // Zeffy webhook: don't trust the body, just go read payments from Zeffy's API.
+      return json({ ok: true, matched: syncZeffy() });
+    }
     switch (body.action) {
       case 'register': return json(register(body));
       case 'createOrder': return json(createOrder(String(body.ref || '')));
@@ -155,7 +162,7 @@ function register(b) {
     appendRecords(att, records);
     SpreadsheetApp.flush();
 
-    if (status !== 'Awaiting payment') {
+    if (status !== 'Awaiting payment' || prop('PAYMENT_PROVIDER') === 'zeffy') {
       sendConfirmation(ev, ref, name, clean(r.email), people, total, method, status, fee, late);
     }
     return { ok: true, ref: ref, total: total, fee: fee, lateFee: late, status: status };
@@ -286,7 +293,28 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
 
   var statusLine = status === 'Paid' ? 'Payment received: ' + fmt(total) + ' ' + cur + '. Thank you.'
     : status === 'Awaiting check' ? 'Amount due by check: ' + fmt(total) + '. Your registration is complete once the check arrives.'
+    : status === 'Awaiting payment' ? 'Amount due: ' + fmt(total) + '. Your registration is complete once it is paid.'
     : 'You are registered.';
+
+  var zeffyUrl = prop('ZEFFY_URL', '');
+  var payOnline = status === 'Awaiting payment' && prop('PAYMENT_PROVIDER') === 'zeffy';
+  var zeffyText = payOnline
+    ? 'How to pay online:\n' +
+      '  1. Go to ' + zeffyUrl + '\n' +
+      '  2. Enter ' + fmt(total) + ' as the amount.\n' +
+      '  3. When asked for your confirmation number, enter ' + ref + '.\n' +
+      '  Zeffy asks for an optional tip; it goes to Zeffy, so you can set it to $0.\n' +
+      '  We will email a receipt once your payment comes through.\n\n'
+    : '';
+  var zeffyHtml = payOnline
+    ? '<div style="border:2px solid #a3162f;background:#fbeef0;padding:12px 16px;margin:16px 0">' +
+      '<p style="margin:0 0 8px"><strong>How to pay online</strong></p>' +
+      '<ol style="margin:0 0 8px;padding-left:20px">' +
+      '<li><a href="' + h(zeffyUrl) + '">Open the payment page on Zeffy</a></li>' +
+      '<li>Enter <strong>' + h(fmt(total)) + '</strong> as the amount.</li>' +
+      '<li>When asked for your confirmation number, enter <strong>' + h(ref) + '</strong>.</li></ol>' +
+      '<p style="margin:0">Zeffy asks for an optional tip; it goes to Zeffy, so you can set it to $0. We will email a receipt once your payment comes through.</p></div>'
+    : '';
 
   // Check instructions (override with CHECK_PAYABLE_TO / CHECK_MAIL_TO script properties).
   var payee = prop('CHECK_PAYABLE_TO', 'Grand Assembly of Texas');
@@ -311,11 +339,11 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
   var addr = ev.address ? String(ev.address).replace(/\n/g, ', ') : '';
 
   var when = prettyDate(ev.date);
-  var subject = (status === 'Paid' ? 'Receipt: ' : 'Registered: ') + ev.title + ' (' + ref + ')';
+  var subject = (status === 'Paid' ? 'Receipt: ' : payOnline ? 'Payment needed: ' : 'Registered: ') + ev.title + ' (' + ref + ')';
   var text = 'Hi ' + String(name).split(' ')[0] + ',\n\n' +
     'Thanks for registering for ' + ev.title + (when ? ' on ' + when : '') + '.\n\n' +
     'Confirmation number: ' + ref + '\n' + statusLine + '\n\n' +
-    checkText +
+    checkText + zeffyText +
     'Registered:\n' + lines.map(function (l) { return '  ' + l; }).join('\n') + '\n\n' +
     (ev.location ? 'Where: ' + ev.location + (addr ? ', ' + addr : '') + '\n' : '') +
     (ev.time ? 'Time: ' + ev.time + '\n' : '') +
@@ -325,7 +353,7 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
     '<p>Hi ' + h(String(name).split(' ')[0]) + ',</p>' +
     '<p>Thanks for registering for <strong>' + h(ev.title) + '</strong>' + (when ? ' on ' + h(when) : '') + '.</p>' +
     '<p style="font-size:18px">Confirmation number: <strong>' + h(ref) + '</strong><br>' + h(statusLine) + '</p>' +
-    checkHtml +
+    checkHtml + zeffyHtml +
     '<p><strong>Registered</strong><br>' + lines.map(h).join('<br>') + '</p>' +
     (ev.location ? '<p><strong>Where:</strong> ' + h(ev.location) + (addr ? ', ' + h(addr) : '') + '<br>' : '<p>') +
     (ev.time ? '<strong>Time:</strong> ' + h(ev.time) : '') + '</p>' +
@@ -532,4 +560,164 @@ function setup() {
   sheet(REG_SHEET, REG_HEADERS);
   sheet(ATT_SHEET, ATT_HEADERS);
   Logger.log('Sheets ready. Events URL: ' + prop('EVENTS_URL', '(not set)'));
+}
+
+
+// ---------------------------------------------------------------- Zeffy
+
+/**
+ * Reads recent payments from Zeffy and marks matching registrations Paid.
+ * Runs every 10 minutes (see installZeffySync) and whenever Zeffy's webhook calls the web app.
+ * Matching: the confirmation number (TX-XXXXXX) the payer typed in; failing that, the payer's
+ * email plus the exact amount on a single unpaid registration. Anything else goes to the
+ * "Unmatched payments" tab for a person to sort out.
+ */
+function syncZeffy() {
+  var key = prop('ZEFFY_API_KEY');
+  if (!key) throw new Error('ZEFFY_API_KEY is not set in Script properties.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var payments = zeffyPayments(key);
+    var reg = sheet(REG_SHEET, REG_HEADERS);
+    var unmatched = sheet('Unmatched payments', ['Seen', 'Zeffy payment ID', 'Amount', 'Payer email', 'Payer name', 'Code found', 'Reason']);
+    var seen = knownPaymentIds(reg, unmatched);
+    var count = 0;
+    payments.forEach(function (pmt) {
+      var id = String(zf(pmt, ['id', 'paymentId', 'payment_id']) || '');
+      if (!id || seen[id]) return;
+      if (!zeffySucceeded(pmt)) return;
+      var amount = zeffyAmount(pmt);
+      var email = String(zf(pmt, ['email', 'payerEmail', 'buyerEmail', 'contact.email', 'buyer.email', 'payer.email', 'donor.email']) || '').toLowerCase();
+      var name = String(zf(pmt, ['name', 'payerName', 'buyer.name', 'contact.name']) ||
+        [zf(pmt, ['firstName', 'buyer.firstName', 'contact.firstName']), zf(pmt, ['lastName', 'buyer.lastName', 'contact.lastName'])].join(' ')).trim();
+      var codes = (JSON.stringify(pmt).toUpperCase().match(/TX-[A-Z0-9]{6}/g) || []);
+      var found = null, reason = '';
+      for (var i = 0; i < codes.length && !found; i++) found = findReg(codes[i]);
+      if (!found && !codes.length && email && amount) {
+        found = findUnpaidByEmailAmount(reg, email, amount);
+        if (!found) reason = 'No confirmation number, and no single unpaid registration for this email and amount';
+      }
+      if (!found && !reason) reason = codes.length ? 'Confirmation number ' + codes[0] + ' not found' : 'No confirmation number';
+      if (!found) {
+        unmatched.appendRow([new Date(), id, amount, email, name, codes.join(' '), reason].map(safeCell));
+        return;
+      }
+      if (found.values[COL['Status'] - 1] === 'Paid') {
+        unmatched.appendRow([new Date(), id, amount, email, name, codes.join(' '),
+          'Registration ' + found.values[COL['Confirmation #'] - 1] + ' was already paid (possible duplicate)'].map(safeCell));
+        return;
+      }
+      markZeffyPaid(found, id, amount, email);
+      count++;
+    });
+    return count;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function markZeffyPaid(found, id, amount, email) {
+  var s = found.sheet, r = found.row, v = found.values;
+  var due = Number(v[COL['Amount due'] - 1]);
+  var already = Number(v[COL['Amount paid'] - 1]) || 0;
+  var paid = Math.round((already + amount) * 100) / 100;
+  var status = paid + 0.005 >= due ? 'Paid' : 'Check amount (paid ' + paid.toFixed(2) + ' of ' + due.toFixed(2) + ')';
+  var ids = String(v[COL['Payment ID'] - 1] || '');
+  s.getRange(r, COL['Status']).setValue(status);
+  s.getRange(r, COL['Payment method']).setValue('Online (Zeffy)');
+  s.getRange(r, COL['Amount paid']).setValue(paid);
+  s.getRange(r, COL['Paid at']).setValue(new Date());
+  s.getRange(r, COL['Payer email']).setValue(email);
+  s.getRange(r, COL['Payment ID']).setValue(ids ? ids + ' ' + id : id);
+  SpreadsheetApp.flush();
+  if (status === 'Paid') {
+    var ref = v[COL['Confirmation #'] - 1];
+    var ev = findEvent(v[COL['Event ID'] - 1]) || { title: v[COL['Event'] - 1], date: v[COL['Event date'] - 1] };
+    sendConfirmation(ev, ref, v[COL['Registrant'] - 1], v[COL['Email'] - 1], peopleFor(ref), paid, 'Online', 'Paid',
+      0, Number(v[COL['Late fee'] - 1]) || 0);
+  }
+}
+
+function zeffyPayments(key) {
+  var out = [];
+  var url = 'https://api.zeffy.com/api/v1/payments?limit=100';
+  for (var page = 0; page < 5 && url; page++) {
+    var res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + key }, muteHttpExceptions: true });
+    if (res.getResponseCode() >= 300) throw new Error('Zeffy API error ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 300));
+    var body = JSON.parse(res.getContentText());
+    var list = Array.isArray(body) ? body : (body.data || body.payments || body.results || body.items || []);
+    out = out.concat(list);
+    var next = body.next || body.nextPage || (body.pagination && (body.pagination.next || body.pagination.nextUrl)) ||
+      (body.links && body.links.next) || '';
+    url = typeof next === 'string' && /^https?:/.test(next) ? next : '';
+  }
+  return out;
+}
+
+function zeffySucceeded(p) {
+  var st = String(zf(p, ['status', 'state', 'paymentStatus']) || 'succeeded').toLowerCase();
+  return !/(fail|refund|cancel|declin|pending|dispute)/.test(st);
+}
+
+// Amount actually paid to the Grand Assembly (tips to Zeffy are excluded where Zeffy reports them).
+function zeffyAmount(p) {
+  var cents = zf(p, ['amountInCents', 'amount_cents', 'amountCents', 'totalAmountInCents', 'netAmountInCents']);
+  if (cents != null && cents !== '') return Math.round(Number(cents)) / 100;
+  var v = zf(p, ['amount', 'totalAmount', 'total', 'amount.value', 'amount.amount', 'total.value']);
+  if (v && typeof v === 'object') v = v.value || v.amount;
+  var n = Number(v);
+  return isNaN(n) ? 0 : Math.round(n * 100) / 100;
+}
+
+// First non-empty value among several possible field paths ("a.b" for nested).
+function zf(obj, paths) {
+  for (var i = 0; i < paths.length; i++) {
+    var cur = obj, parts = paths[i].split('.');
+    for (var j = 0; j < parts.length && cur != null; j++) cur = cur[parts[j]];
+    if (cur != null && cur !== '') return cur;
+  }
+  return null;
+}
+
+function knownPaymentIds(reg, unmatched) {
+  var seen = {};
+  if (reg.getLastRow() > 1) {
+    reg.getRange(2, COL['Payment ID'], reg.getLastRow() - 1, 1).getValues().forEach(function (r) {
+      String(r[0] || '').split(/\s+/).forEach(function (x) { if (x) seen[x] = true; });
+    });
+  }
+  if (unmatched.getLastRow() > 1) {
+    unmatched.getRange(2, 2, unmatched.getLastRow() - 1, 1).getValues().forEach(function (r) { if (r[0]) seen[String(r[0])] = true; });
+  }
+  return seen;
+}
+
+function findUnpaidByEmailAmount(reg, email, amount) {
+  if (reg.getLastRow() < 2) return null;
+  var data = reg.getRange(2, 1, reg.getLastRow() - 1, REG_HEADERS.length).getValues();
+  var hits = [];
+  data.forEach(function (row, i) {
+    if (String(row[COL['Email'] - 1]).toLowerCase() === email &&
+        row[COL['Status'] - 1] === 'Awaiting payment' &&
+        Math.abs(Number(row[COL['Amount due'] - 1]) - amount) < 0.005) hits.push(i + 2);
+  });
+  if (hits.length !== 1) return null;
+  return { sheet: reg, row: hits[0], values: reg.getRange(hits[0], 1, 1, REG_HEADERS.length).getValues()[0] };
+}
+
+/** Run once from the editor to check Zeffy every 10 minutes. */
+function installZeffySync() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'syncZeffy') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('syncZeffy').timeBased().everyMinutes(10).create();
+  Logger.log('Zeffy sync will run every 10 minutes.');
+}
+
+/** Run from the editor to see what Zeffy sends for your most recent payment. */
+function zeffyDebug() {
+  var list = zeffyPayments(prop('ZEFFY_API_KEY'));
+  Logger.log('Payments returned: ' + list.length);
+  if (list.length) Logger.log(JSON.stringify(list[0], null, 2));
 }
