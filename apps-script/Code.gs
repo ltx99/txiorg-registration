@@ -21,6 +21,8 @@
  *   PAYMENT_PROVIDER zeffy or paypal (default paypal)
  *   ZEFFY_URL        link to the Zeffy "Registration payment" form (used in emails)
  *   ZEFFY_API_KEY    from Zeffy > Settings > Integrations; lets the script read payments
+ *   SEND_FROM        optional – address to send from, e.g. txiorg-registration@kantex.net. It must be set up
+ *                    in the script owner's Gmail under Settings > Accounts > "Send mail as".
  *   CHECK_PAYABLE_TO optional – defaults to "Grand Assembly of Texas"
  *   CHECK_MAIL_TO    optional – check mailing address; use \n between lines
  */
@@ -362,7 +364,7 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
   var msg = { to: email, subject: subject, body: text, htmlBody: html, name: org };
   if (prop('REPLY_TO')) msg.replyTo = prop('REPLY_TO');
   if (prop('NOTIFY_EMAIL')) msg.bcc = prop('NOTIFY_EMAIL');
-  try { MailApp.sendEmail(msg); } catch (err) { console.error('Email failed: ' + err); }
+  try { sendMail(msg); } catch (err) { console.error('Email failed: ' + err); }
 }
 
 // ---------------------------------------------------------------- helpers
@@ -720,4 +722,37 @@ function zeffyDebug() {
   var list = zeffyPayments(prop('ZEFFY_API_KEY'));
   Logger.log('Payments returned: ' + list.length);
   if (list.length) Logger.log(JSON.stringify(list[0], null, 2));
+}
+
+
+// Send from SEND_FROM (a Gmail "Send mail as" address) when it's set up; otherwise send normally
+// from the script owner's address. A bad or unverified SEND_FROM never stops an email going out.
+function sendMail(msg) {
+  var from = prop('SEND_FROM', '');
+  if (from) {
+    try {
+      var aliases = GmailApp.getAliases().map(function (a) { return String(a).toLowerCase(); });
+      if (aliases.indexOf(from.toLowerCase()) >= 0) {
+        var opts = { from: from, name: msg.name, htmlBody: msg.htmlBody };
+        if (msg.replyTo) opts.replyTo = msg.replyTo;
+        if (msg.bcc) opts.bcc = msg.bcc;
+        GmailApp.sendEmail(msg.to, msg.subject, msg.body, opts);
+        return;
+      }
+      console.warn('SEND_FROM ' + from + ' is not a verified "Send mail as" address in this Gmail account; sending normally.');
+    } catch (err) {
+      console.warn('Sending as ' + from + ' failed (' + err + '); sending normally.');
+    }
+  }
+  MailApp.sendEmail(msg);
+}
+
+/** Run from the editor to check the "Send mail as" setup and send yourself a test. */
+function testSendFrom() {
+  Logger.log('SEND_FROM: ' + prop('SEND_FROM', '(not set)'));
+  Logger.log('Gmail "Send mail as" addresses: ' + GmailApp.getAliases().join(', '));
+  var me = Session.getEffectiveUser().getEmail();
+  sendMail({ to: me, subject: 'TXIORG registration: send-from test', body: 'If this shows your SEND_FROM address as the sender, it works.',
+    htmlBody: '<p>If this shows your SEND_FROM address as the sender, it works.</p>', name: prop('ORG_NAME', 'Texas IORG') });
+  Logger.log('Test email sent to ' + me);
 }

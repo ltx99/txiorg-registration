@@ -43,7 +43,8 @@ Use an organization Google account rather than a personal one so the data stays 
    | `PAYPAL_SECRET` | from step 2 below |
    | `PAYPAL_ENV` | `sandbox` while testing, then `live` |
    | `REPLY_TO` | `txiorgtlt@kantex.net` (where replies to confirmation emails go) |
-   | `NOTIFY_EMAIL` | address(es) that should get a copy of every confirmation (optional) |
+   | `SEND_FROM` | optional – send emails from this address instead of the Google account's own (set it up in Gmail first under Send mail as) |
+| `NOTIFY_EMAIL` | address(es) that should get a copy of every confirmation (optional) |
 
    Also set the project time zone to America/Chicago (Project Settings) so deadlines close at the right time.
 4. Back in the editor, pick `setup` from the function dropdown and click **Run**. Approve the permissions (Sheets, email, outside requests). This creates the two tabs.
