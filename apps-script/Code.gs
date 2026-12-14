@@ -23,6 +23,8 @@
  *   ZEFFY_API_KEY    from Zeffy > Settings > Integrations; lets the script read payments
  *   SEND_FROM        optional – address to send from, e.g. txiorg-registration@kantex.net. It must be set up
  *                    in the script owner's Gmail under Settings > Accounts > "Send mail as".
+ *   SHEET_ID         only if the script is its own project (made at script.google.com) instead of
+ *                    being opened from the sheet: the ID from the sheet's address, between /d/ and /edit
  *   CHECK_PAYABLE_TO optional – defaults to "Grand Assembly of Texas"
  *   CHECK_MAIL_TO    optional – check mailing address; use \n between lines
  */
@@ -400,7 +402,7 @@ function eventOpen(ev) {
 }
 
 function sheet(name, headers) {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = spreadsheet();
   var s = ss.getSheetByName(name);
   if (!s) {
     s = ss.insertSheet(name);
@@ -755,4 +757,14 @@ function testSendFrom() {
   sendMail({ to: me, subject: 'TXIORG registration: send-from test', body: 'If this shows your SEND_FROM address as the sender, it works.',
     htmlBody: '<p>If this shows your SEND_FROM address as the sender, it works.</p>', name: prop('ORG_NAME', 'Texas IORG') });
   Logger.log('Test email sent to ' + me);
+}
+
+
+// The sheet this script writes to: the one it's attached to, or SHEET_ID if it runs on its own.
+function spreadsheet() {
+  var id = prop('SHEET_ID', '');
+  if (id) return SpreadsheetApp.openById(id.trim());
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) throw new Error('No sheet found. Set SHEET_ID in Script properties to the ID of the Google Sheet.');
+  return ss;
 }
