@@ -298,6 +298,8 @@
           field("phone", "Mobile phone", "tel", { required: true, autocomplete: "tel" }) +
           (C.titles ? titleField("title", "Your title", "adult", true) : "") +
           (ev.askAssembly !== false ? assemblyField() : "") +
+          '<div class="full self-attend"><label class="choice"><input type="checkbox" name="selfAttending" id="f-self" value="Yes"> ' +
+            "<span><strong>I'm attending too.</strong> Add me as the first person below.</span></label></div>" +
         "</div>" +
       "</fieldset>" +
 
@@ -492,6 +494,64 @@
     });
 
     addAttendee();
+
+    // "I'm attending too": copy the contact person into an attendee card and keep it in step
+    // while the box stays checked. The card stays editable.
+    var selfBox = $("#f-self");
+    function selfCard() { return $(".attendee[data-self='1']", box); }
+    function blankCard(card) {
+      var n = card.getAttribute("data-n");
+      return !form.elements["a" + n + "_firstName"].value.trim() && !form.elements["a" + n + "_lastName"].value.trim();
+    }
+    function fillSelf() {
+      var card = selfCard();
+      if (!card) return;
+      var p = "a" + card.getAttribute("data-n") + "_";
+      form.elements[p + "firstName"].value = form.elements.firstName.value;
+      form.elements[p + "lastName"].value = form.elements.lastName.value;
+      var tsel = form.elements[p + "ticket"];
+      var adult = ev.tickets.find(function (t) { return !t.minor; });
+      if (adult && tsel.value !== adult.id) { tsel.value = adult.id; syncGuardian(card); }
+      var mine = form.elements.title, theirs = form.elements[p + "title"];
+      if (mine && theirs) {
+        theirs.value = mine.value;
+        var o = theirs.parentNode.querySelector(".title-other");
+        var on = mine.value === "__other";
+        o.hidden = !on; o.required = on;
+        o.value = on ? (form.elements.titleOther.value || "") : "";
+      }
+      updateReceipt();
+    }
+    if (selfBox) {
+      selfBox.addEventListener("change", function () {
+        var card = selfCard();
+        if (selfBox.checked) {
+          var first = $(".attendee", box);
+          card = first && blankCard(first) ? first : addAttendee();
+          if (card !== box.firstElementChild) box.insertBefore(card, box.firstElementChild);
+          card.setAttribute("data-self", "1");
+          renumber();
+          fillSelf();
+        } else if (card) {
+          card.removeAttribute("data-self");
+          if ($all(".attendee", box).length > 1) { card.remove(); renumber(); }
+          else {
+            var p = "a" + card.getAttribute("data-n") + "_";
+            ["firstName", "lastName"].forEach(function (k) { form.elements[p + k].value = ""; });
+            if (form.elements[p + "title"]) form.elements[p + "title"].value = "";
+            updateReceipt();
+          }
+        }
+      });
+      ["firstName", "lastName", "title", "titleOther"].forEach(function (k) {
+        var el = form.elements[k];
+        if (!el) return;
+        el.addEventListener(el.tagName === "SELECT" ? "change" : "input", function () { if (selfBox.checked) fillSelf(); });
+      });
+      box.addEventListener("click", function (e) {
+        if (e.target.classList.contains("remove") && !selfCard()) selfBox.checked = false;
+      });
+    }
 
     form.addEventListener("change", function (e) {
       if (e.target.closest && e.target.closest(".title-field") && e.target.tagName === "SELECT") {
