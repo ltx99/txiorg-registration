@@ -23,6 +23,7 @@
  *   PAYMENT_PROVIDER zeffy or paypal (default paypal)
  *   ZEFFY_URL        link to the Zeffy "Registration payment" form (used in emails)
  *   ZEFFY_TIP_PERCENT optional – suggested Zeffy tip shown in emails, percent of total (default 5)
+ *   ZEFFY_AMOUNTS_IN_DOLLARS optional – set to true only if Zeffy amounts ever come in dollars instead of cents
  *   ZEFFY_API_KEY    from Zeffy > Settings > Integrations; lets the script read payments
  *   SEND_FROM        optional – address to send from, e.g. txiorg-registration@kantex.net. It must be set up
  *                    in the script owner's Gmail under Settings > Accounts > "Send mail as".
@@ -684,14 +685,18 @@ function zeffySucceeded(p) {
   return !/(fail|refund|cancel|declin|pending|dispute)/.test(st);
 }
 
-// Amount actually paid to the Grand Assembly (tips to Zeffy are excluded where Zeffy reports them).
+// Amount actually paid, in dollars. Zeffy's API reports amounts in cents (a $1.00 payment comes back
+// as 100), so they're divided by 100. If Zeffy ever switches to dollars, set ZEFFY_AMOUNTS_IN_DOLLARS
+// to true in Script properties.
 function zeffyAmount(p) {
   var cents = zf(p, ['amountInCents', 'amount_cents', 'amountCents', 'totalAmountInCents', 'netAmountInCents']);
   if (cents != null && cents !== '') return Math.round(Number(cents)) / 100;
   var v = zf(p, ['amount', 'totalAmount', 'total', 'amount.value', 'amount.amount', 'total.value']);
-  if (v && typeof v === 'object') v = v.value || v.amount;
+  if (v && typeof v === 'object') v = v.value != null ? v.value : v.amount;
   var n = Number(v);
-  return isNaN(n) ? 0 : Math.round(n * 100) / 100;
+  if (isNaN(n)) return 0;
+  var inDollars = String(prop('ZEFFY_AMOUNTS_IN_DOLLARS', '')).toLowerCase() === 'true';
+  return inDollars ? Math.round(n * 100) / 100 : Math.round(n) / 100;
 }
 
 // First non-empty value among several possible field paths ("a.b" for nested).
