@@ -174,7 +174,11 @@ function register(b) {
       sendConfirmation(ev, ref, name, clean(r.email), people, total, method, status, fee, late);
     }
     alertNewRegistration(ev, ref, row, people);
-    return { ok: true, ref: ref, total: total, fee: fee, lateFee: late, status: status };
+    var out = { ok: true, ref: ref, total: total, fee: fee, lateFee: late, status: status };
+    // The check mailing address lives only in Script properties, so it isn't in the public site files.
+    if (status === 'Awaiting check') out.check = { payableTo: prop('CHECK_PAYABLE_TO', 'Grand Assembly of Texas'),
+      mailTo: prop('CHECK_MAIL_TO', '').replace(/\\n/g, '\n') };
+    return out;
   } finally {
     lock.releaseLock();
   }
@@ -349,14 +353,14 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
 
   // Check instructions (override with CHECK_PAYABLE_TO / CHECK_MAIL_TO script properties).
   var payee = prop('CHECK_PAYABLE_TO', 'Grand Assembly of Texas');
-  var mailTo = prop('CHECK_MAIL_TO', '[check mailing address removed]\n[removed]\n[removed]').replace(/\\n/g, '\n');
+  var mailTo = prop('CHECK_MAIL_TO', '').replace(/\\n/g, '\n');
   var byCheck = status === 'Awaiting check';
   var due = ev.deadline && !late ? prettyDate(ev.deadline) : '';
   var checkText = byCheck
     ? 'How to pay by check:\n' +
       '  Make the check for ' + fmt(total) + ' payable to "' + payee + '".\n' +
       '  Write ' + ref + ' on the memo line.\n' +
-      '  Mail it to:\n' + mailTo.split('\n').map(function (l) { return '    ' + l; }).join('\n') + '\n' +
+      (mailTo ? '  Mail it to:\n' + mailTo.split('\n').map(function (l) { return '    ' + l; }).join('\n') + '\n' : '  Reply to this email for the mailing address.\n') +
       (due ? '  It needs to arrive by ' + due + '.\n' : '  Please mail it right away.\n') + '\n'
     : '';
   var checkHtml = byCheck
@@ -364,7 +368,7 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '<p style="margin:0 0 8px"><strong>How to pay by check</strong></p>' +
       '<p style="margin:0 0 8px">Make the check for <strong>' + h(fmt(total)) + '</strong> payable to <strong>' + h(payee) + '</strong>.<br>' +
       'Write <strong>' + h(ref) + '</strong> on the memo line.</p>' +
-      '<p style="margin:0 0 8px">Mail it to:<br>' + mailTo.split('\n').map(h).join('<br>') + '</p>' +
+      (mailTo ? '<p style="margin:0 0 8px">Mail it to:<br>' + mailTo.split('\n').map(h).join('<br>') + '</p>' : '<p style="margin:0 0 8px">Reply to this email for the mailing address.</p>') +
       (due ? '<p style="margin:0">It needs to arrive by ' + h(due) + '.</p>' : '<p style="margin:0">Please mail it right away.</p>') + '</div>'
     : '';
   var addr = ev.address ? String(ev.address).replace(/\n/g, ', ') : '';

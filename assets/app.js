@@ -768,11 +768,11 @@
       return;
     }
     if (data.method === "check") {
-      var ch = C.check || {};
+      var ch = res.check || C.check || {};
       app.innerHTML = admitTicket(ev, data, res.ref, "Your places are held", email) +
         '<div class="panel"><h2>Mail your check</h2>' +
           "<p>Make a check for <strong>" + moneyExact(total) + "</strong> payable to <strong>" + esc(ch.payableTo || "") + "</strong>.</p>" +
-          '<p class="pre">' + esc(ch.mailTo || "") + "</p>" +
+          (ch.mailTo ? "<p>Mail it to:</p>" + '<p class="pre">' + esc(ch.mailTo) + "</p>" : "<p>The mailing address is in your confirmation email.</p>") +
           (ch.note ? "<p>" + esc(ch.note) + "</p>" : "") +
           (ev.deadline && !isLate(ev) ? "<p>It needs to arrive by " + esc(fmtShort(ev.deadline)) + ". Your registration is complete once it does.</p>" : "<p>Please mail it right away. Your registration is complete once it arrives.</p>") +
         "</div>";
