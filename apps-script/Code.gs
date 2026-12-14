@@ -311,7 +311,9 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '  1. Go to ' + zeffyUrl + '\n' +
       '  2. Enter ' + fmt(total) + ' as the amount.\n' +
       '  3. When asked for your confirmation number, enter ' + ref + '.\n' +
-      '  Zeffy asks for an optional tip; it goes to Zeffy, so you can set it to $0.\n' +
+      '  4. Check the tip before you pay. Zeffy fills in an optional tip for itself; it does not go\n' +
+      '     to the Grand Assembly. Open the tip drop-down to pick a smaller amount, or choose\n' +
+      '     Other and enter 0 to skip it.\n' +
       '  We will email a receipt once your payment comes through.\n\n'
     : '';
   var zeffyHtml = payOnline
@@ -320,8 +322,10 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '<ol style="margin:0 0 8px;padding-left:20px">' +
       '<li><a href="' + h(zeffyUrl) + '">Open the payment page on Zeffy</a></li>' +
       '<li>Enter <strong>' + h(fmt(total)) + '</strong> as the amount.</li>' +
-      '<li>When asked for your confirmation number, enter <strong>' + h(ref) + '</strong>.</li></ol>' +
-      '<p style="margin:0">Zeffy asks for an optional tip; it goes to Zeffy, so you can set it to $0. We will email a receipt once your payment comes through.</p></div>'
+      '<li>When asked for your confirmation number, enter <strong>' + h(ref) + '</strong>.</li>' +
+      '<li>Check the tip before you pay. Zeffy fills in an <strong>optional tip</strong> for itself; it does not go to the Grand Assembly. ' +
+      'Open the tip drop-down to pick a smaller amount, or choose <strong>Other</strong> and enter <strong>0</strong> to skip it.</li></ol>' +
+      '<p style="margin:0">We will email a receipt once your payment comes through.</p></div>'
     : '';
 
   // Check instructions (override with CHECK_PAYABLE_TO / CHECK_MAIL_TO script properties).

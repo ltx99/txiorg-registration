@@ -734,7 +734,8 @@
         "<li>Enter <strong>" + moneyExact(data.total) + "</strong> as the amount.</li>" +
         '<li>When asked for your confirmation number, enter <span class="ref">' + esc(ref) + "</span> " +
           '<button type="button" class="btn link" id="copy-ref">Copy</button></li>' +
-        "<li>Finish paying. Zeffy asks for an optional tip; it goes to Zeffy, so you can set it to $0.</li>" +
+        "<li>Check the tip before you pay. Zeffy fills in an <strong>optional tip</strong> for itself; it doesn't go to the Grand Assembly. " +
+          "Open the tip drop-down to pick a smaller amount, or choose <strong>Other</strong> and enter <strong>0</strong> to skip it.</li>" +
       "</ol>" +
       '<p><a class="btn" id="zeffy-go" href="' + esc(url) + '" target="_blank" rel="noopener">Pay on Zeffy</a></p>' +
       '<p class="muted">We\'ll mark your registration paid and email a receipt to ' + esc(data.registrant.email) +
