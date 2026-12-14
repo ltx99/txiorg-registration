@@ -56,7 +56,7 @@
       },
       {
         "id": "birthdate",
-        "label": "Date of birth (sets her competition division)",
+        "label": "Date of birth",
         "type": "date",
         "tickets": [
           "girl"
