@@ -30,29 +30,6 @@
     ],
     "attendeeFields": [
       {
-        "id": "birthdate",
-        "label": "Date of birth",
-        "type": "date",
-        "tickets": [
-          "girl"
-        ],
-        "required": true,
-        "ageMin": 11,
-        "ageMax": 20
-      },
-      {
-        "id": "age",
-        "label": "Age on event day",
-        "type": "derived",
-        "display": false,
-        "calc": "age",
-        "from": "birthdate",
-        "tickets": [
-          "girl"
-        ],
-        "column": "Age on event day"
-      },
-      {
         "id": "ritual",
         "label": "Competing in the Ritual Competition",
         "type": "checkbox",
@@ -76,6 +53,32 @@
           "Gavel Ceremony"
         ],
         "column": "Competition"
+      },
+      {
+        "id": "birthdate",
+        "label": "Date of birth (sets her competition division)",
+        "type": "date",
+        "tickets": [
+          "girl"
+        ],
+        "required": true,
+        "ageMin": 11,
+        "ageMax": 20,
+        "showWhen": "ritual",
+        "column": "Date of birth"
+      },
+      {
+        "id": "age",
+        "label": "Age on event day",
+        "type": "derived",
+        "display": false,
+        "calc": "age",
+        "from": "birthdate",
+        "tickets": [
+          "girl"
+        ],
+        "column": "Age on event day",
+        "showWhen": "ritual"
       },
       {
         "id": "division",
