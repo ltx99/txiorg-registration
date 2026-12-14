@@ -312,8 +312,11 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
   var payOnline = status === 'Awaiting payment' && prop('PAYMENT_PROVIDER') === 'zeffy';
   var tipPct = Number(prop('ZEFFY_TIP_PERCENT', '5')) || 0;
   var tip = Math.ceil(Number(total) * tipPct) / 100;
+  var alreadyPaid = 'Already paid on Zeffy? You are all set. It can take up to 15 minutes for your payment to ' +
+    'reach us, and then we will email your receipt. No need to pay again.';
   var zeffyText = payOnline
-    ? 'How to pay online:\n' +
+    ? alreadyPaid + '\n\n' +
+      'How to pay online:\n' +
       '  1. Go to ' + zeffyUrl + '\n' +
       '  2. Enter ' + fmt(total) + ' as the amount.\n' +
       '  3. When asked for your confirmation number, enter ' + ref + '.\n' +
@@ -326,7 +329,10 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '  payment, and our receipt comes to this email address once it goes through.\n\n'
     : '';
   var zeffyHtml = payOnline
-    ? '<div style="border:2px solid #a3162f;background:#fbeef0;padding:12px 16px;margin:16px 0">' +
+    ? '<p style="border-left:5px solid #2e8b3e;background:#e9f4ec;padding:10px 14px;margin:16px 0">' +
+      '<strong>Already paid on Zeffy?</strong> You are all set. It can take up to 15 minutes for your payment to reach us, ' +
+      'and then we will email your receipt. No need to pay again.</p>' +
+      '<div style="border:2px solid #a3162f;background:#fbeef0;padding:12px 16px;margin:16px 0">' +
       '<p style="margin:0 0 8px"><strong>How to pay online</strong></p>' +
       '<ol style="margin:0 0 8px;padding-left:20px">' +
       '<li><a href="' + h(zeffyUrl) + '">Open the payment page on Zeffy</a></li>' +
@@ -364,7 +370,9 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
   var addr = ev.address ? String(ev.address).replace(/\n/g, ', ') : '';
 
   var when = prettyDate(ev.date);
-  var subject = (paidNow ? 'Payment received, you\'re registered: ' : payOnline ? 'Payment needed: ' : 'Registered: ') + ev.title + ' (' + ref + ')';
+  var subject = paidNow ? 'Payment received, you\'re registered: ' + ev.title + ' (' + ref + ')'
+    : payOnline ? 'Registration received: ' + ev.title + ' (' + ref + '), how to pay'
+    : 'Registered: ' + ev.title + ' (' + ref + ')';
   var intro = paidNow ? 'Thank you! Your registration for ' + ev.title + (when ? ' on ' + when : '') + ' is paid and complete.'
     : 'Thanks for registering for ' + ev.title + (when ? ' on ' + when : '') + '.';
   var text = 'Hi ' + String(name).split(' ')[0] + ',\n\n' +
