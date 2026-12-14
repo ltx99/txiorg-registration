@@ -103,11 +103,16 @@
         "column": "Division"
       },
       {
-        "id": "diet",
-        "label": "Food allergies or dietary needs",
-        "type": "text",
-        "full": true,
-        "column": "Food allergies / dietary needs"
+        "id": "lunch",
+        "label": "Lunch",
+        "type": "select",
+        "required": true,
+        "options": [
+          "BBQ sandwich",
+          "Vegetarian"
+        ],
+        "default": "BBQ sandwich",
+        "column": "Lunch"
       }
     ],
     "waiver": "I give permission for the girls I am registering to take part in this event, and I confirm the information above is correct."

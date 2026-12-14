@@ -231,10 +231,11 @@
     var hint = opts.hint ? ' <span class="hint">' + esc(opts.hint) + "</span>" : "";
     var input;
     if (type === "select") {
-      input = '<select id="' + idAttr + '" name="' + esc(name) + '"' + req + '><option value="">Choose…</option>' +
+      input = '<select id="' + idAttr + '" name="' + esc(name) + '"' + req + '>' +
+        (opts.default ? "" : '<option value="">Choose…</option>') +
         opts.options.map(function (o) {
           var v = typeof o === "object" ? o.value : o, l = typeof o === "object" ? o.label : o;
-          return '<option value="' + esc(v) + '">' + esc(l) + "</option>";
+          return '<option value="' + esc(v) + '"' + (opts.default === v ? " selected" : "") + '>' + esc(l) + "</option>";
         }).join("") + "</select>";
     } else if (type === "textarea") {
       input = '<textarea id="' + idAttr + '" name="' + esc(name) + '"' + req + "></textarea>";
@@ -339,7 +340,7 @@
       } else if (f.type === "checkbox") {
         html = '<label class="choice"><input type="checkbox" name="' + esc(p + "x_" + f.id) + '" value="Yes"> <span>' + esc(f.label) + "</span></label>";
       } else {
-        html = field(p + "x_" + f.id, f.label, f.type || "text", { required: !!f.required, options: f.options || [], hint: f.hint });
+        html = field(p + "x_" + f.id, f.label, f.type || "text", { required: !!f.required, options: f.options || [], hint: f.hint, default: f.default });
       }
       var cond = f.tickets || f.showWhen;
       return '<div class="extra' + (f.type === "checkbox" || f.full ? " full" : "") + '" data-field="' + esc(f.id) + '"' +
@@ -462,7 +463,10 @@
         }
         $all("input, select, textarea", wrap).forEach(function (el) {
           if (el.type !== "checkbox") el.required = show && wrap.getAttribute("data-required") === "1";
-          if (!show) { if (el.type === "checkbox") el.checked = false; else el.value = ""; }
+          if (!show) {
+            if (el.type === "checkbox") el.checked = false;
+            else { var def = el.querySelector && el.querySelector("option[selected]"); el.value = def ? def.value : ""; }
+          }
         });
       });
     }
