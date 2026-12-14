@@ -387,6 +387,12 @@
     return r ? r.label : "";
   }
 
+  function fmtPhone(v) {
+    var d = String(v || "").replace(/\D/g, "");
+    if (d.length === 11 && d[0] === "1") d = d.slice(1);
+    return d.length === 10 ? d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6) : String(v || "").trim();
+  }
+
   function wireForm(ev) {
     var form = $("#reg-form");
     var box = $("#attendees");
@@ -552,6 +558,11 @@
         if (e.target.classList.contains("remove") && !selfCard()) selfBox.checked = false;
       });
     }
+
+    // Phone numbers: 5125550100 or (512) 555.0100 become 512-555-0100 when the person leaves the box.
+    form.addEventListener("focusout", function (e) {
+      if (e.target.type === "tel") e.target.value = fmtPhone(e.target.value);
+    });
 
     form.addEventListener("change", function (e) {
       if (e.target.closest && e.target.closest(".title-field") && e.target.tagName === "SELECT") {

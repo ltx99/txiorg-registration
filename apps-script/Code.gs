@@ -113,7 +113,7 @@ function register(b) {
     total += price;
     return {
       firstName: clean(a.firstName), lastName: clean(a.lastName), title: clean(a.title), label: t.label, price: price,
-      guardianName: t.minor ? clean(a.guardianName) : '', guardianPhone: t.minor ? clean(a.guardianPhone) : '',
+      guardianName: t.minor ? clean(a.guardianName) : '', guardianPhone: t.minor ? fmtPhone(a.guardianPhone) : '',
       answers: answersFor(ev, t, a.extra || {}, clean(a.firstName))
     };
   });
@@ -145,7 +145,7 @@ function register(b) {
     row['Event date'] = ev.date;
     row['Registrant'] = name;
     row['Email'] = clean(r.email);
-    row['Phone'] = clean(r.phone);
+    row['Phone'] = fmtPhone(r.phone);
     row['Assembly'] = clean(r.assembly);
     row['People'] = people.length;
     row['Amount due'] = total;
@@ -568,6 +568,13 @@ function prettyDate(d) {
   var dt = d instanceof Date ? d : new Date(String(d) + 'T12:00:00');
   if (isNaN(dt)) return String(d);
   return Utilities.formatDate(dt, Session.getScriptTimeZone(), 'EEEE, MMMM d, yyyy');
+}
+
+// 5125550100 or (512) 555.0100 -> 512-555-0100. Anything that isn't a 10-digit US number is kept as typed.
+function fmtPhone(v) {
+  var d = clean(v).replace(/\D/g, '');
+  if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+  return d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : clean(v);
 }
 
 function clean(v) { return String(v == null ? '' : v).trim().slice(0, 500); }
