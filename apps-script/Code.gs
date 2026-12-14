@@ -22,6 +22,7 @@
  *   FEE_FIXED        optional – card fixed fee in dollars, default 0.49
  *   PAYMENT_PROVIDER zeffy or paypal (default paypal)
  *   ZEFFY_URL        link to the Zeffy "Registration payment" form (used in emails)
+ *   ZEFFY_TIP_PERCENT optional – suggested Zeffy tip shown in emails, percent of total (default 5)
  *   ZEFFY_API_KEY    from Zeffy > Settings > Integrations; lets the script read payments
  *   SEND_FROM        optional – address to send from, e.g. txiorg-registration@kantex.net. It must be set up
  *                    in the script owner's Gmail under Settings > Accounts > "Send mail as".
@@ -306,14 +307,17 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
 
   var zeffyUrl = prop('ZEFFY_URL', '');
   var payOnline = status === 'Awaiting payment' && prop('PAYMENT_PROVIDER') === 'zeffy';
+  var tipPct = Number(prop('ZEFFY_TIP_PERCENT', '5')) || 0;
+  var tip = Math.ceil(Number(total) * tipPct) / 100;
   var zeffyText = payOnline
     ? 'How to pay online:\n' +
       '  1. Go to ' + zeffyUrl + '\n' +
       '  2. Enter ' + fmt(total) + ' as the amount.\n' +
       '  3. When asked for your confirmation number, enter ' + ref + '.\n' +
-      '  4. Check the tip before you pay. Zeffy fills in an optional tip for itself; it does not go\n' +
-      '     to the Grand Assembly. Open the tip drop-down to pick a smaller amount, or choose\n' +
-      '     Other and enter 0 to skip it.\n' +
+      '  4. Check the tip before you pay. Zeffy does not charge us fees; it pays the card fees\n' +
+      '     itself and asks for an optional tip, starting at 17%. About ' + tipPct + '% covers the fees,\n' +
+      '     which is ' + fmt(tip) + ' on your total. To use that, open the tip drop-down, choose\n' +
+      '     Other and enter ' + tip.toFixed(2) + '. To skip the tip, choose Other and enter 0.\n' +
       '  We will email a receipt once your payment comes through.\n\n'
     : '';
   var zeffyHtml = payOnline
@@ -323,8 +327,10 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '<li><a href="' + h(zeffyUrl) + '">Open the payment page on Zeffy</a></li>' +
       '<li>Enter <strong>' + h(fmt(total)) + '</strong> as the amount.</li>' +
       '<li>When asked for your confirmation number, enter <strong>' + h(ref) + '</strong>.</li>' +
-      '<li>Check the tip before you pay. Zeffy fills in an <strong>optional tip</strong> for itself; it does not go to the Grand Assembly. ' +
-      'Open the tip drop-down to pick a smaller amount, or choose <strong>Other</strong> and enter <strong>0</strong> to skip it.</li></ol>' +
+      '<li>Check the tip before you pay. Zeffy does not charge us fees; it pays the card fees itself and asks for an <strong>optional tip</strong>, ' +
+      'starting at 17%. About ' + tipPct + '% covers the fees, which is <strong>' + h(fmt(tip)) + '</strong> on your total. ' +
+      'To use that, open the tip drop-down, choose <strong>Other</strong> and enter <strong>' + tip.toFixed(2) + '</strong>. ' +
+      'To skip the tip, choose Other and enter <strong>0</strong>.</li></ol>' +
       '<p style="margin:0">We will email a receipt once your payment comes through.</p></div>'
     : '';
 

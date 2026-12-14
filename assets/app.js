@@ -728,14 +728,18 @@
     // replace the generic PayPal wording above the buttons
     $all("p", panel).forEach(function (pEl) { if (/PayPal/.test(pEl.textContent)) pEl.remove(); });
     var url = C.zeffyUrl || "#";
+    var tipPct = C.zeffyTipPercent == null ? 5 : C.zeffyTipPercent;
+    var tip = Math.ceil(data.total * tipPct) / 100;
     holder.innerHTML =
       '<ol class="pay-steps">' +
         "<li>Select <strong>Pay on Zeffy</strong>. It opens in a new tab.</li>" +
         "<li>Enter <strong>" + moneyExact(data.total) + "</strong> as the amount.</li>" +
         '<li>When asked for your confirmation number, enter <span class="ref">' + esc(ref) + "</span> " +
           '<button type="button" class="btn link" id="copy-ref">Copy</button></li>' +
-        "<li>Check the tip before you pay. Zeffy fills in an <strong>optional tip</strong> for itself; it doesn't go to the Grand Assembly. " +
-          "Open the tip drop-down to pick a smaller amount, or choose <strong>Other</strong> and enter <strong>0</strong> to skip it.</li>" +
+        "<li>Check the tip before you pay. Zeffy doesn't charge us fees; it pays the card fees itself and asks for an <strong>optional tip</strong>, " +
+          "starting at 17%. About " + tipPct + "% covers the fees, which is <strong>" + moneyExact(tip) + "</strong> on your total. " +
+          "To use that, open the tip drop-down, choose <strong>Other</strong> and enter <strong>" + moneyExact(tip).replace("$", "") + "</strong>. " +
+          "To skip the tip, choose Other and enter <strong>0</strong>.</li>" +
       "</ol>" +
       '<p><a class="btn" id="zeffy-go" href="' + esc(url) + '" target="_blank" rel="noopener">Pay on Zeffy</a></p>' +
       '<p class="muted">We\'ll mark your registration paid and email a receipt to ' + esc(data.registrant.email) +
