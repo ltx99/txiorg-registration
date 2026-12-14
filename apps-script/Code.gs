@@ -37,7 +37,7 @@ var REG_SHEET = 'Registrations';
 var ATT_SHEET = 'Attendees';
 var REG_HEADERS = ['Submitted', 'Confirmation #', 'Event ID', 'Event', 'Event date', 'Registrant',
   'Email', 'Phone', 'Assembly', 'People', 'Amount due', 'Payment method', 'Status',
-  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee', 'Registrant title', 'Late fee', 'Payment ID'];
+  'PayPal order ID', 'PayPal capture ID', 'Amount paid', 'Paid at', 'Payer email', 'Waiver accepted', 'Notes', 'Processing fee', 'Registrant title', 'Late fee', 'Payment ID', 'Receipt sent'];
 // Base columns. Each event's per-person questions (attendeeFields in events.json) get their own
 // columns, added to the right the first time they're used. Columns are matched by header name.
 var ATT_HEADERS = ['Confirmation #', 'Event', 'First name', 'Last name', 'Title', 'Registering as', 'Price',
@@ -284,6 +284,7 @@ function capture(ref, orderId) {
     var ev = findEvent(v[COL['Event ID'] - 1]) || { title: v[COL['Event'] - 1], date: v[COL['Event date'] - 1] };
     sendConfirmation(ev, ref, v[COL['Registrant'] - 1], v[COL['Email'] - 1], peopleFor(ref), paid, 'Online', 'Paid',
       Number(v[COL['Processing fee'] - 1]) || 0, Number(v[COL['Late fee'] - 1]) || 0);
+    s.getRange(r, COL['Receipt sent']).setValue(new Date());
     alertPayment(v, paid, paid, status, 'PayPal');
     return { ok: true, status: 'Paid' };
   } finally {
@@ -301,7 +302,8 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
   if (late) lines.push('Late registration fee (' + fmt(late) + ')');
   if (fee) lines.push('Card processing fee, which you chose to cover (' + fmt(fee) + '). Thank you!');
 
-  var statusLine = status === 'Paid' ? 'Payment received: ' + fmt(total) + ' ' + cur + '. Thank you.'
+  var paidNow = status === 'Paid';
+  var statusLine = paidNow ? 'Payment received: ' + fmt(total) + ' ' + cur + '.'
     : status === 'Awaiting check' ? 'Amount due by check: ' + fmt(total) + '. Your registration is complete once the check arrives.'
     : status === 'Awaiting payment' ? 'Amount due: ' + fmt(total) + '. Your registration is complete once it is paid.'
     : 'You are registered.';
@@ -320,7 +322,8 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '  itself and asks for an optional tip, starting at 17%. About ' + tipPct + '% covers the fees,\n' +
       '  which is ' + fmt(tip) + ' on your total. To use that, open the tip drop-down, choose\n' +
       '  Other and enter ' + tip.toFixed(2) + '. To skip the tip, choose Other and enter 0.\n\n' +
-      '  We will email a receipt once your payment comes through.\n\n'
+      '  A different email or card on Zeffy is fine. Your confirmation number links the\n' +
+      '  payment, and our receipt comes to this email address once it goes through.\n\n'
     : '';
   var zeffyHtml = payOnline
     ? '<div style="border:2px solid #a3162f;background:#fbeef0;padding:12px 16px;margin:16px 0">' +
@@ -335,7 +338,7 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       'starting at 17%. About ' + tipPct + '% covers the fees, which is <strong>' + h(fmt(tip)) + '</strong> on your total. ' +
       'To use that, open the tip drop-down, choose <strong>Other</strong> and enter <strong>' + tip.toFixed(2) + '</strong>. ' +
       'To skip the tip, choose Other and enter <strong>0</strong>.</p></div>' +
-      '<p style="margin:0">We will email a receipt once your payment comes through.</p></div>'
+      '<p style="margin:0">A different email or card on Zeffy is fine. Your confirmation number links the payment, and our receipt comes to this email address once it goes through.</p></div>'
     : '';
 
   // Check instructions (override with CHECK_PAYABLE_TO / CHECK_MAIL_TO script properties).
@@ -361,24 +364,28 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
   var addr = ev.address ? String(ev.address).replace(/\n/g, ', ') : '';
 
   var when = prettyDate(ev.date);
-  var subject = (status === 'Paid' ? 'Receipt: ' : payOnline ? 'Payment needed: ' : 'Registered: ') + ev.title + ' (' + ref + ')';
+  var subject = (paidNow ? 'Payment received, you\'re registered: ' : payOnline ? 'Payment needed: ' : 'Registered: ') + ev.title + ' (' + ref + ')';
+  var intro = paidNow ? 'Thank you! Your registration for ' + ev.title + (when ? ' on ' + when : '') + ' is paid and complete.'
+    : 'Thanks for registering for ' + ev.title + (when ? ' on ' + when : '') + '.';
   var text = 'Hi ' + String(name).split(' ')[0] + ',\n\n' +
-    'Thanks for registering for ' + ev.title + (when ? ' on ' + when : '') + '.\n\n' +
+    intro + '\n\n' +
     'Confirmation number: ' + ref + '\n' + statusLine + '\n\n' +
     checkText + zeffyText +
     'Registered:\n' + lines.map(function (l) { return '  ' + l; }).join('\n') + '\n\n' +
     (ev.location ? 'Where: ' + ev.location + (addr ? ', ' + addr : '') + '\n' : '') +
     (ev.time ? 'Time: ' + ev.time + '\n' : '') +
+    (paidNow ? '\nKeep this email as your receipt. We look forward to seeing you!\n' : '') +
     '\nReply to this email if anything needs to change.\n\n' + org;
 
   var html = '<div style="font-family:Verdana,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1e1a1b">' +
     '<p>Hi ' + h(String(name).split(' ')[0]) + ',</p>' +
-    '<p>Thanks for registering for <strong>' + h(ev.title) + '</strong>' + (when ? ' on ' + h(when) : '') + '.</p>' +
+    '<p>' + h(intro) + '</p>' +
     '<p style="font-size:18px">Confirmation number: <strong>' + h(ref) + '</strong><br>' + h(statusLine) + '</p>' +
     checkHtml + zeffyHtml +
     '<p><strong>Registered</strong><br>' + lines.map(h).join('<br>') + '</p>' +
     (ev.location ? '<p><strong>Where:</strong> ' + h(ev.location) + (addr ? ', ' + h(addr) : '') + '<br>' : '<p>') +
     (ev.time ? '<strong>Time:</strong> ' + h(ev.time) : '') + '</p>' +
+    (paidNow ? '<p>Keep this email as your receipt. We look forward to seeing you!</p>' : '') +
     '<p>Reply to this email if anything needs to change.</p><p>' + h(org) + '</p></div>';
 
   var msg = { to: email, subject: subject, body: text, htmlBody: html, name: org };
@@ -661,6 +668,7 @@ function markZeffyPaid(found, id, amount, email) {
     var ev = findEvent(v[COL['Event ID'] - 1]) || { title: v[COL['Event'] - 1], date: v[COL['Event date'] - 1] };
     sendConfirmation(ev, ref, v[COL['Registrant'] - 1], v[COL['Email'] - 1], peopleFor(ref), paid, 'Online', 'Paid',
       0, Number(v[COL['Late fee'] - 1]) || 0);
+    s.getRange(r, COL['Receipt sent']).setValue(new Date());
   }
 }
 
@@ -738,10 +746,46 @@ function findUnpaidByEmailAmount(reg, email, amount) {
 /** Run once from the editor to check Zeffy every 10 minutes. */
 function installZeffySync() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
-    if (t.getHandlerFunction() === 'syncZeffy') ScriptApp.deleteTrigger(t);
+    if (t.getHandlerFunction() === 'syncZeffy' || t.getHandlerFunction() === 'onStatusEdit') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('syncZeffy').timeBased().everyMinutes(10).create();
-  Logger.log('Zeffy sync will run every 10 minutes.');
+  ScriptApp.newTrigger('onStatusEdit').forSpreadsheet(spreadsheet()).onEdit().create();
+  Logger.log('Zeffy sync will run every 10 minutes. Setting a Status to Paid in the sheet now emails a receipt.');
+}
+
+/**
+ * Runs when someone edits the sheet (installed by installZeffySync). When a Status on the
+ * Registrations tab is changed to "Paid" by hand (a check arrived), this fills in Amount paid and
+ * Paid at if they're blank and emails the registrant a receipt, once.
+ */
+function onStatusEdit(e) {
+  try {
+    var rng = e && e.range;
+    if (!rng || rng.getSheet().getName() !== REG_SHEET) return;
+    var s = sheet(REG_SHEET, REG_HEADERS);
+    var statusCol = COL['Status'];
+    if (statusCol < rng.getColumn() || statusCol > rng.getLastColumn()) return;
+    for (var r = rng.getRow(); r <= rng.getLastRow(); r++) {
+      if (r < 2) continue;
+      var v = s.getRange(r, 1, 1, REG_HEADERS.length).getValues()[0];
+      if (String(v[statusCol - 1]).trim().toLowerCase() !== 'paid') continue;
+      if (v[COL['Receipt sent'] - 1]) continue;
+      var ref = v[COL['Confirmation #'] - 1];
+      if (!ref || !v[COL['Email'] - 1]) continue;
+      var due = Number(v[COL['Amount due'] - 1]) || 0;
+      var paid = Number(v[COL['Amount paid'] - 1]) || due;
+      if (!v[COL['Amount paid'] - 1]) s.getRange(r, COL['Amount paid']).setValue(paid);
+      if (!v[COL['Paid at'] - 1]) s.getRange(r, COL['Paid at']).setValue(new Date());
+      s.getRange(r, COL['Receipt sent']).setValue(new Date());
+      SpreadsheetApp.flush();
+      var ev = findEvent(v[COL['Event ID'] - 1]) || { title: v[COL['Event'] - 1], date: v[COL['Event date'] - 1] };
+      sendConfirmation(ev, ref, v[COL['Registrant'] - 1], v[COL['Email'] - 1], peopleFor(ref), paid,
+        v[COL['Payment method'] - 1] || 'Check', 'Paid', Number(v[COL['Processing fee'] - 1]) || 0, Number(v[COL['Late fee'] - 1]) || 0);
+      alertPayment(v, paid, paid, 'Paid', 'hand');
+    }
+  } catch (err) {
+    console.error('onStatusEdit: ' + err);
+  }
 }
 
 /** Run from the editor to see what Zeffy sends for your most recent payment. */
@@ -796,7 +840,7 @@ function alertPayment(v, amount, paidTotal, status, source) {
   var who = v[COL['Registrant'] - 1] + (v[COL['Assembly'] - 1] ? ', ' + v[COL['Assembly'] - 1] : '');
   var full = status === 'Paid';
   sendAlert((full ? 'Paid: ' : 'Partial payment: ') + ref + ' ' + money(amount) + ' from ' + v[COL['Registrant'] - 1], [
-    who + ' paid ' + money(amount) + ' on ' + source + '.',
+    who + ' paid ' + money(amount) + (source === 'hand' ? ' (marked Paid in the sheet).' : ' on ' + source + '.'),
     'Event: ' + v[COL['Event'] - 1],
     'Amount due: ' + money(v[COL['Amount due'] - 1]) + '   Paid so far: ' + money(paidTotal),
     'Status: ' + status,

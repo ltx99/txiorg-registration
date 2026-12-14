@@ -803,7 +803,8 @@
           "To use that, open the tip drop-down, choose <strong>Other</strong> and enter <strong>" + moneyExact(tip).replace("$", "") + "</strong>. " +
           "To skip the tip, choose Other and enter <strong>0</strong>.</p></div>" +
       '<p><a class="btn" id="zeffy-go" href="' + esc(url) + '" target="_blank" rel="noopener">Pay on Zeffy</a></p>' +
-      '<p class="muted">We\'ll mark your registration paid and email a receipt to ' + esc(data.registrant.email) +
+      '<p class="muted">You can use a different email or card on Zeffy; your confirmation number links the payment. ' +
+        "We'll mark your registration paid and email a receipt to " + esc(data.registrant.email) +
         " within about 15 minutes of your payment. These instructions are in your confirmation email too.</p>";
     $("#copy-ref").addEventListener("click", function () {
       var b = this;
