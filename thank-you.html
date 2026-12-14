@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thank you | Texas IORG</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#a3162f">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Young+Serif&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css?v=202612141602">
+  <style>
+    .lost { margin: 2.4rem auto 3rem; }
+    .lost .stub .day { font-size: 3.4rem; }
+    .lost .actions { display: flex; flex-wrap: wrap; gap: .8rem 1rem; margin-top: 1.2rem; }
+    .lost .next { margin-top: 1.2rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="rainbow" aria-hidden="true"></div>
+  <header class="masthead">
+    <div class="wrap mast-inner">
+      <a class="org" href="/">Texas IORG</a>
+      <nav><a href="https://www.txiorg.org/">txiorg.org</a></nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <article class="ticket lost">
+      <div class="stub" aria-hidden="true">
+        <span class="month">Payment</span>
+        <span class="day">&#10003;</span>
+        <span class="weekday">Thank you</span>
+      </div>
+      <div class="ticket-body">
+        <h1>Thank you for your payment</h1>
+        <p class="summary">Zeffy has your payment. Within about 15 minutes we'll match it to your confirmation number and email your receipt to the address you registered with. You don't need to do anything else.</p>
+        <p class="summary">Didn't get a receipt within the hour? Email <a href="mailto:txiorgtlt@kantex.net">txiorgtlt@kantex.net</a> with your confirmation number.</p>
+        <p class="next" id="next" aria-live="polite">Taking you to txiorg.org in <span id="secs">15</span> seconds.</p>
+        <div class="actions">
+          <a class="btn" href="https://www.txiorg.org/">Go to txiorg.org now</a>
+          <button type="button" class="btn secondary" id="stay">Stay on this page</button>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Grand Assembly of Texas, International Order of the Rainbow for Girls</p>
+      <p>Questions? Email <a href="mailto:txiorgtlt@kantex.net">txiorgtlt@kantex.net</a></p>
+    </div>
+  </footer>
+  <script>
+    (function () {
+      var left = 15, el = document.getElementById("secs"), next = document.getElementById("next");
+      var timer = setInterval(function () {
+        left -= 1;
+        if (left <= 0) { clearInterval(timer); window.location.href = "https://www.txiorg.org/"; return; }
+        el.textContent = left;
+      }, 1000);
+      document.getElementById("stay").addEventListener("click", function () {
+        clearInterval(timer);
+        next.textContent = "You can stay here as long as you like.";
+        this.hidden = true;
+      });
+    })();
+  </script>
+</body>
+</html>
