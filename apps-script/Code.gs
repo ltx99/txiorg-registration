@@ -13,6 +13,8 @@
  *   PAYPAL_SECRET    same place – keep this secret, it only lives here
  *   PAYPAL_ENV       sandbox  or  live
  *   NOTIFY_EMAIL     optional – gets a copy of every confirmation (comma-separate several)
+ *   ALERT_EMAIL      optional – gets a short "new registration" alert and a "payment received" alert,
+ *                    with a link to the sheet (comma-separate several)
  *   REPLY_TO         optional – reply-to address on emails, e.g. registrations@txiorg.com
  *   ORG_NAME         optional – defaults to "Texas IORG"
  *   CURRENCY         optional – defaults to USD
@@ -169,6 +171,7 @@ function register(b) {
     if (status !== 'Awaiting payment' || prop('PAYMENT_PROVIDER') === 'zeffy') {
       sendConfirmation(ev, ref, name, clean(r.email), people, total, method, status, fee, late);
     }
+    alertNewRegistration(ev, ref, row, people);
     return { ok: true, ref: ref, total: total, fee: fee, lateFee: late, status: status };
   } finally {
     lock.releaseLock();
@@ -279,6 +282,7 @@ function capture(ref, orderId) {
     var ev = findEvent(v[COL['Event ID'] - 1]) || { title: v[COL['Event'] - 1], date: v[COL['Event date'] - 1] };
     sendConfirmation(ev, ref, v[COL['Registrant'] - 1], v[COL['Email'] - 1], peopleFor(ref), paid, 'Online', 'Paid',
       Number(v[COL['Processing fee'] - 1]) || 0, Number(v[COL['Late fee'] - 1]) || 0);
+    alertPayment(v, paid, paid, status, 'PayPal');
     return { ok: true, status: 'Paid' };
   } finally {
     lock.releaseLock();
@@ -605,11 +609,13 @@ function syncZeffy() {
       if (!found && !reason) reason = codes.length ? 'Confirmation number ' + codes[0] + ' not found' : 'No confirmation number';
       if (!found) {
         unmatched.appendRow([new Date(), id, amount, email, name, codes.join(' '), reason].map(safeCell));
+        alertUnmatched(amount, email, name, reason);
         return;
       }
       if (found.values[COL['Status'] - 1] === 'Paid') {
-        unmatched.appendRow([new Date(), id, amount, email, name, codes.join(' '),
-          'Registration ' + found.values[COL['Confirmation #'] - 1] + ' was already paid (possible duplicate)'].map(safeCell));
+        var dup = 'Registration ' + found.values[COL['Confirmation #'] - 1] + ' was already paid (possible duplicate)';
+        unmatched.appendRow([new Date(), id, amount, email, name, codes.join(' '), dup].map(safeCell));
+        alertUnmatched(amount, email, name, dup);
         return;
       }
       markZeffyPaid(found, id, amount, email);
@@ -635,6 +641,7 @@ function markZeffyPaid(found, id, amount, email) {
   s.getRange(r, COL['Payer email']).setValue(email);
   s.getRange(r, COL['Payment ID']).setValue(ids ? ids + ' ' + id : id);
   SpreadsheetApp.flush();
+  alertPayment(v, amount, paid, status, 'Zeffy');
   if (status === 'Paid') {
     var ref = v[COL['Confirmation #'] - 1];
     var ev = findEvent(v[COL['Event ID'] - 1]) || { title: v[COL['Event'] - 1], date: v[COL['Event date'] - 1] };
@@ -729,6 +736,80 @@ function zeffyDebug() {
 
 // Send from SEND_FROM (a Gmail "Send mail as" address) when it's set up; otherwise send normally
 // from the script owner's address. A bad or unverified SEND_FROM never stops an email going out.
+// ---------------------------------------------------------------- alerts to the team (ALERT_EMAIL)
+
+function sheetLink() {
+  try { return spreadsheet().getUrl(); } catch (err) { return ''; }
+}
+
+function sendAlert(subject, lines) {
+  var to = prop('ALERT_EMAIL', '');
+  if (!to) return;
+  var link = sheetLink();
+  var body = lines.join('\n') + (link ? '\n\nOpen the sheet: ' + link : '');
+  var html = '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5">' +
+    lines.map(function (l) { return l ? '<div>' + h(l) + '</div>' : '<div>&nbsp;</div>'; }).join('') +
+    (link ? '<p><a href="' + h(link) + '">Open the sheet</a></p>' : '') + '</div>';
+  try {
+    sendMail({ to: to, subject: subject, body: body, htmlBody: html, name: prop('ORG_NAME', 'Texas IORG') + ' Registration' });
+  } catch (err) { console.error('Alert email failed: ' + err); }
+}
+
+function money(n) { return '$' + (Number(n) || 0).toFixed(2); }
+
+function alertNewRegistration(ev, ref, row, people) {
+  var who = row['Registrant'] + (row['Assembly'] ? ', ' + row['Assembly'] : '');
+  var lines = [
+    who + ' registered ' + people.length + (people.length === 1 ? ' person' : ' people') + ' for ' + ev.title + '.',
+    (row['Registrant title'] ? 'Title: ' + row['Registrant title'] : ''),
+    'Email: ' + row['Email'] + '   Phone: ' + row['Phone'],
+    '',
+    'People: ' + people.map(function (p) { return p.firstName + ' ' + p.lastName + ' (' + p.label + ')'; }).join(', '),
+    'Total: ' + money(row['Amount due']) + (row['Late fee'] ? ' (includes ' + money(row['Late fee']) + ' late fee)' : ''),
+    'Paying by: ' + (row['Payment method'] === 'Online' ? 'Online' : row['Payment method']),
+    'Status: ' + row['Status'],
+    'Confirmation #: ' + ref
+  ].filter(function (l, i) { return l !== '' || i === 3; });
+  sendAlert('New registration: ' + who + ' (' + people.length + ') ' + ref, lines);
+}
+
+function alertPayment(v, amount, paidTotal, status, source) {
+  var ref = v[COL['Confirmation #'] - 1];
+  var who = v[COL['Registrant'] - 1] + (v[COL['Assembly'] - 1] ? ', ' + v[COL['Assembly'] - 1] : '');
+  var full = status === 'Paid';
+  sendAlert((full ? 'Paid: ' : 'Partial payment: ') + ref + ' ' + money(amount) + ' from ' + v[COL['Registrant'] - 1], [
+    who + ' paid ' + money(amount) + ' on ' + source + '.',
+    'Event: ' + v[COL['Event'] - 1],
+    'Amount due: ' + money(v[COL['Amount due'] - 1]) + '   Paid so far: ' + money(paidTotal),
+    'Status: ' + status,
+    'Confirmation #: ' + ref
+  ]);
+}
+
+function alertUnmatched(amount, email, name, reason) {
+  sendAlert('Payment needs a look: ' + money(amount) + ' from ' + (name || email || 'unknown'), [
+    'A Zeffy payment came in that the script could not match to a registration.',
+    'Amount: ' + money(amount),
+    'Payer: ' + [name, email].filter(String).join(', '),
+    'Reason: ' + reason,
+    '',
+    'It is listed on the "Unmatched payments" tab. Find the registration and mark it paid by hand.'
+  ]);
+}
+
+/** Run from the editor to send yourself a sample of each alert. */
+function testAlerts() {
+  if (!prop('ALERT_EMAIL', '')) throw new Error('Set ALERT_EMAIL in Script properties first.');
+  var ev = { title: 'Sample Event' };
+  alertNewRegistration(ev, 'TX-SAMPLE', { 'Registrant': 'Jane Sample', 'Assembly': 'Austin #5', 'Registrant title': 'Mother Advisor',
+    'Email': 'jane@example.com', 'Phone': '512-555-0100', 'Amount due': 60, 'Late fee': 0, 'Payment method': 'Online',
+    'Status': 'Awaiting payment' }, [{ firstName: 'Amy', lastName: 'Sample', label: 'Rainbow Girl' }, { firstName: 'Jane', lastName: 'Sample', label: 'Adult' }]);
+  var v = []; v[COL['Confirmation #'] - 1] = 'TX-SAMPLE'; v[COL['Registrant'] - 1] = 'Jane Sample'; v[COL['Assembly'] - 1] = 'Austin #5';
+  v[COL['Event'] - 1] = 'Sample Event'; v[COL['Amount due'] - 1] = 60;
+  alertPayment(v, 60, 60, 'Paid', 'Zeffy');
+  Logger.log('Two sample alerts sent to ' + prop('ALERT_EMAIL'));
+}
+
 function sendMail(msg) {
   var from = prop('SEND_FROM', '');
   if (from) {

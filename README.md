@@ -46,6 +46,7 @@ Use an organization Google account rather than a personal one so the data stays 
    | `SHEET_ID` | only if the script was made at script.google.com instead of from the sheet: the sheet's ID (between `/d/` and `/edit` in its address) |
 | `SEND_FROM` | optional – send emails from this address instead of the Google account's own (set it up in Gmail first under Send mail as) |
 | `NOTIFY_EMAIL` | address(es) that should get a copy of every confirmation (optional) |
+| `ALERT_EMAIL` | address(es) that get a short "New registration" alert, a "Paid" alert when a payment is matched, and a "Payment needs a look" alert for unmatched Zeffy payments, each with a link to the sheet (optional). Run `testAlerts` to see samples. |
 
    Also set the project time zone to America/Chicago (Project Settings) so deadlines close at the right time.
 4. Back in the editor, pick `setup` from the function dropdown and click **Run**. Approve the permissions (Sheets, email, outside requests). This creates the two tabs.
