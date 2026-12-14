@@ -270,3 +270,9 @@ input:user-invalid, select:user-invalid { border-color: var(--error); }
   .masthead nav, .btn, #paypal-buttons, .site-footer { display: none !important; }
   body { background: #fff; }
 }
+
+/* Zeffy tip callout */
+.tip-callout { border: 3px solid #b8860b; background: #fff6d6; padding: 12px 16px; margin: 14px 0; border-radius: 4px; }
+.tip-callout p { margin: 0; }
+.tip-callout .tip-head { font-weight: 700; font-size: 1.1em; color: #7a1020; margin-bottom: 6px; }
+.tip-callout .tip-head::before { content: "\26A0\FE0E  "; }

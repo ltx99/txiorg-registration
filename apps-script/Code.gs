@@ -314,10 +314,11 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '  1. Go to ' + zeffyUrl + '\n' +
       '  2. Enter ' + fmt(total) + ' as the amount.\n' +
       '  3. When asked for your confirmation number, enter ' + ref + '.\n' +
-      '  4. Check the tip before you pay. Zeffy does not charge us fees; it pays the card fees\n' +
-      '     itself and asks for an optional tip, starting at 17%. About ' + tipPct + '% covers the fees,\n' +
-      '     which is ' + fmt(tip) + ' on your total. To use that, open the tip drop-down, choose\n' +
-      '     Other and enter ' + tip.toFixed(2) + '. To skip the tip, choose Other and enter 0.\n' +
+      '\n  *** PLEASE READ: THE ZEFFY TIP ***\n' +
+      '  Check the tip before you pay. Zeffy does not charge us fees; it pays the card fees\n' +
+      '  itself and asks for an optional tip, starting at 17%. About ' + tipPct + '% covers the fees,\n' +
+      '  which is ' + fmt(tip) + ' on your total. To use that, open the tip drop-down, choose\n' +
+      '  Other and enter ' + tip.toFixed(2) + '. To skip the tip, choose Other and enter 0.\n\n' +
       '  We will email a receipt once your payment comes through.\n\n'
     : '';
   var zeffyHtml = payOnline
@@ -326,11 +327,13 @@ function sendConfirmation(ev, ref, name, email, people, total, method, status, f
       '<ol style="margin:0 0 8px;padding-left:20px">' +
       '<li><a href="' + h(zeffyUrl) + '">Open the payment page on Zeffy</a></li>' +
       '<li>Enter <strong>' + h(fmt(total)) + '</strong> as the amount.</li>' +
-      '<li>When asked for your confirmation number, enter <strong>' + h(ref) + '</strong>.</li>' +
-      '<li>Check the tip before you pay. Zeffy does not charge us fees; it pays the card fees itself and asks for an <strong>optional tip</strong>, ' +
+      '<li>When asked for your confirmation number, enter <strong>' + h(ref) + '</strong>.</li></ol>' +
+      '<div style="border:3px solid #b8860b;background:#fff6d6;padding:12px 14px;margin:12px 0">' +
+      '<p style="margin:0 0 6px;font-size:17px;color:#7a1020"><strong>&#9888; Please read: the Zeffy tip</strong></p>' +
+      '<p style="margin:0">Check the tip before you pay. Zeffy does not charge us fees; it pays the card fees itself and asks for an <strong>optional tip</strong>, ' +
       'starting at 17%. About ' + tipPct + '% covers the fees, which is <strong>' + h(fmt(tip)) + '</strong> on your total. ' +
       'To use that, open the tip drop-down, choose <strong>Other</strong> and enter <strong>' + tip.toFixed(2) + '</strong>. ' +
-      'To skip the tip, choose Other and enter <strong>0</strong>.</li></ol>' +
+      'To skip the tip, choose Other and enter <strong>0</strong>.</p></div>' +
       '<p style="margin:0">We will email a receipt once your payment comes through.</p></div>'
     : '';
 
