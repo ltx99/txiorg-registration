@@ -12,7 +12,7 @@ window.TXIORG_CONFIG = {
 
   // The Google Apps Script web app URL (ends in /exec).
   // Leave empty to run in demo mode: nothing is saved and payments are simulated.
-  endpoint: "https://script.google.com/macros/s/AKfycbzMGlqXmenEZdjmaDyyL0lYA4tJf0ReqtXQ5p2_PFK57ZmzDDIiyMiClh9nsKSorfbqZQ/exec",
+  endpoint: "https://script.google.com/macros/s/AKfycbxJxc-SHgKtn4eQd7xfr3On6IOO-2XCLRaGgfCncziMzjfjTResyUJKq_tLy6Q9_FjP/exec",
 
   // How online payments are taken: "zeffy" (free for the Grand Assembly) or "paypal".
   paymentProvider: "zeffy",
